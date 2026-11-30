@@ -40,11 +40,12 @@ function cycleRow(k) {
       const next = cycNext(c);
       const last = cycLast(c, addDays(k, -1));
       let sub = '';
-      if (!c.every) sub = !done && last ? `지난번 ${ml(last)}` : ''; // 할 때마다: 지난번에 한 날만
+      // 아래 한 줄은 짧게 (세 개가 한 줄에 들어가게): '다음 12/12' · '할 때예요' · '지난 11/30'
+      if (!c.every) sub = !done && last ? `지난 ${ml(last)}` : ''; // 할 때마다: 지난번에 한 날만
       else if (k === today) {
         if (done) sub = `다음 ${ml(addDays(k, c.every))}`;
         else if (!next || next <= today) sub = '할 때예요';
-        else sub = `${ml(next)} · ${diffDays(next, today)}일 뒤`;
+        else sub = `다음 ${ml(next)}`;
       }
       const now = !!c.every && k === today && !done && (!next || next <= today);
       return `<button type="button" class="med-btn cyc-btn${now ? ' now' : ''}" data-cyc="${c.id}" aria-pressed="${done}">
@@ -66,7 +67,7 @@ function renderDid() {
       <p class="did-sub">며칠마다 한 번 하는 관리</p>
       ${[...cycItems(), { id: '', label: '', every: 0 }].slice(0, CYC_MAX).map((c, i) => `<div class="cyc-edit">
         <input class="dy-cp-in" data-cyc-in="${c.id}" data-i="${i}" type="text" maxlength="12" enterkeyhint="done" aria-label="관리 ${i + 1} 이름"
-          placeholder="${c.id ? '' : '새 관리 (예: 하이푸 초음파)'}" value="${esc(c.label)}">
+          placeholder="${c.id ? '' : '새 관리 (짧게, 예: 하이푸)'}" value="${esc(c.label)}">
         <input class="dy-cp-in cyc-every" data-cyc-every="${c.id}" type="number" inputmode="numeric" min="0" max="365" placeholder="–" value="${c.every || ''}" aria-label="관리 ${i + 1} 며칠마다 (비우면 할 때마다)"><span>일마다</span></div>`).join('')}
       <p class="did-hint">이름을 지우면 그 항목이 빠져요. 지난 기록은 남아요. 관리는 마지막으로 한 날부터 날을 세고, 며칠마다를 비우면 할 때마다 체크만 해요.</p>`;
     return;

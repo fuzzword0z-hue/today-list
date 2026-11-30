@@ -24,11 +24,12 @@ let didEdit = false; // 항목 고치기 상태
  * 정해진 날짜에 반복하는 일정이 아니라 '마지막으로 한 날 + n일'이 다음 차례다 — 늦게 하면 다음 차례도 그만큼 뒤로.
  * 오늘 한 것 카드 안의 한 줄: 차례가 오기 전엔 '12/12 · 12일 뒤'(흐리게), 차례가 되면 '할 때예요'(강조), 누르면 그 날 했어요.
  * 지난 차례를 넘겨도 며칠 지났는지는 세지 않는다. 지난 날을 열면 그 날 한 것으로 체크 · 지우기.
- * state.cycles = [{ id, label, every: 일, log: ['YYYY-MM-DD' …] (한 날), off? }] */
-const CYC_MAX = 4;
+ * every가 0이면 간격 없이 '할 때마다 체크'만 한다 (고주파기 · LDM기기, 7-30) — 차례 · 강조 없이 지난번에 한 날만 보여 준다.
+ * state.cycles = [{ id, label, every: 일(0 = 할 때마다), log: ['YYYY-MM-DD' …] (한 날), off? }] */
+const CYC_MAX = 6;
 const cycItems = () => state.cycles.filter((x) => !x.off);
 const cycLast = (c, upto = '9999') => c.log.filter((d) => d <= upto).slice(-1)[0] || null;
-const cycNext = (c) => (cycLast(c) ? addDays(cycLast(c), c.every) : null);
+const cycNext = (c) => (c.every && cycLast(c) ? addDays(cycLast(c), c.every) : null);
 
 function cycleRow(k) {
   const items = cycItems();
@@ -37,13 +38,15 @@ function cycleRow(k) {
     ${items.map((c) => {
       const done = c.log.includes(k);
       const next = cycNext(c);
+      const last = cycLast(c, addDays(k, -1));
       let sub = '';
-      if (k === today) {
+      if (!c.every) sub = !done && last ? `지난번 ${ml(last)}` : ''; // 할 때마다: 지난번에 한 날만
+      else if (k === today) {
         if (done) sub = `다음 ${ml(addDays(k, c.every))}`;
         else if (!next || next <= today) sub = '할 때예요';
         else sub = `${ml(next)} · ${diffDays(next, today)}일 뒤`;
       }
-      const now = k === today && !done && (!next || next <= today);
+      const now = !!c.every && k === today && !done && (!next || next <= today);
       return `<button type="button" class="med-btn cyc-btn${now ? ' now' : ''}" data-cyc="${c.id}" aria-pressed="${done}">
         ${esc(c.label)}${done ? ' ✓' : ''}${sub ? `<small>${sub}</small>` : ''}</button>`;
     }).join('')}</div>`;
@@ -61,11 +64,11 @@ function renderDid() {
       ${rows.map((x, i) => `<input class="dy-cp-in" data-did-in="${x.id}" data-i="${i}" type="text" maxlength="10" enterkeyhint="done" aria-label="항목 ${i + 1}"
         placeholder="${x.id ? '' : '새 항목 (예: 산책)'}" value="${esc(x.label)}">`).join('')}
       <p class="did-sub">며칠마다 한 번 하는 관리</p>
-      ${[...cycItems(), { id: '', label: '', every: 14 }].slice(0, CYC_MAX).map((c, i) => `<div class="cyc-edit">
+      ${[...cycItems(), { id: '', label: '', every: 0 }].slice(0, CYC_MAX).map((c, i) => `<div class="cyc-edit">
         <input class="dy-cp-in" data-cyc-in="${c.id}" data-i="${i}" type="text" maxlength="12" enterkeyhint="done" aria-label="관리 ${i + 1} 이름"
           placeholder="${c.id ? '' : '새 관리 (예: 하이푸 초음파)'}" value="${esc(c.label)}">
-        <input class="dy-cp-in cyc-every" data-cyc-every="${c.id}" type="number" inputmode="numeric" min="1" max="365" value="${c.every}" aria-label="관리 ${i + 1} 며칠마다"><span>일마다</span></div>`).join('')}
-      <p class="did-hint">이름을 지우면 그 항목이 빠져요. 지난 기록은 남아요. 관리는 마지막으로 한 날부터 날을 세요.</p>`;
+        <input class="dy-cp-in cyc-every" data-cyc-every="${c.id}" type="number" inputmode="numeric" min="0" max="365" placeholder="–" value="${c.every || ''}" aria-label="관리 ${i + 1} 며칠마다 (비우면 할 때마다)"><span>일마다</span></div>`).join('')}
+      <p class="did-hint">이름을 지우면 그 항목이 빠져요. 지난 기록은 남아요. 관리는 마지막으로 한 날부터 날을 세고, 며칠마다를 비우면 할 때마다 체크만 해요.</p>`;
     return;
   }
   const sel = didOf(k);
@@ -90,7 +93,7 @@ $('did').addEventListener('click', (e) => {
     const on = !c.log.includes(k);
     c.log = on ? [...c.log, k].sort() : c.log.filter((d) => d !== k);
     save();
-    if (on) { if (navigator.vibrate) navigator.vibrate(8); toast(`${c.label} 했어요 · 다음 차례 ${md(addDays(cycLast(c), c.every))}`); }
+    if (on) { if (navigator.vibrate) navigator.vibrate(8); toast(c.every ? `${c.label} 했어요 · 다음 차례 ${md(addDays(cycLast(c), c.every))}` : `${c.label} 했어요`); }
     renderDid();
     return;
   }
@@ -131,12 +134,12 @@ $('did').addEventListener('click', (e) => {
         else state.didItems.push({ id: `c${Date.now().toString(36)}${inp.dataset.i}`, label: t });
       }
     }
-    // 주기 관리: 이름 · 며칠마다 (1–365일)
+    // 주기 관리: 이름 · 며칠마다 (1–365일, 비우거나 0이면 할 때마다)
     for (const inp of $('did').querySelectorAll('[data-cyc-in]')) {
       const id = inp.dataset.cycIn;
       const t = inp.value.trim();
       const ev = $('did').querySelector(`[data-cyc-every="${id}"]`);
-      const every = Math.min(365, Math.max(1, Math.round(+ev.value) || 14));
+      const every = Math.min(365, Math.max(0, Math.round(+ev.value) || 0));
       const c = state.cycles.find((x) => x.id === id);
       if (c) { if (t) { c.label = t; c.every = every; delete c.off; } else c.off = 1; }
       else if (t) {

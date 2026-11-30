@@ -125,15 +125,21 @@ function normalize(s) {
       .map((x) => ({ ...x, log: Array.isArray(x.log) ? [...new Set(x.log.filter((d) => typeof d === 'string' && DATE.test(d)))].sort() : [] }))
     : [];
   if (!s.cycFrom) {
-    if (!s.cycles.some((x) => x.label.includes('하이푸'))) s.cycles.push({ id: 'hifu', label: '하이푸 초음파', every: 14, log: ['2026-11-28'] });
+    if (!s.cycles.some((x) => x.label.includes('하이푸'))) s.cycles.push({ id: 'hifu', label: '하이푸', every: 14, log: ['2026-11-28'] });
     s.cycFrom = 1;
   }
   // 고주파기 · LDM기기 (7-30): 간격 없이 할 때마다 체크 (every 0). 같은 이름이 있으면 넣지 않는다
   if (s.cycFrom < 2) {
-    for (const [id, label, key] of [['rf', '고주파기', '고주파'], ['ldm', 'LDM기기', 'ldm']]) {
+    for (const [id, label, key] of [['rf', '고주파', '고주파'], ['ldm', 'LDM', 'ldm']]) {
       if (!s.cycles.some((x) => x.label.toLowerCase().includes(key))) s.cycles.push({ id, label, every: 0, log: [] });
     }
     s.cycFrom = 2;
+  }
+  // 관리 이름은 세 글자로 (7-31): 두 개만 체크해도 줄이 바뀌어서. 처음 넣어 둔 이름 그대로일 때만 바꾼다
+  if (s.cycFrom < 3) {
+    const SHORT = { '하이푸 초음파': '하이푸', 고주파기: '고주파', LDM기기: 'LDM' };
+    for (const x of s.cycles) if (SHORT[x.label]) x.label = SHORT[x.label];
+    s.cycFrom = 3;
   }
   s.daymode = obj(s.daymode) ? s.daymode : {};
   if (!Array.isArray(s.offDays) || !s.offDays.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) s.offDays = [1];

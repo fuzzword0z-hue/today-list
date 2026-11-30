@@ -1500,7 +1500,7 @@ li[role="button"]:focus-visible, .h-tg:focus-visible, .wo-cell:focus-visible { o
 .mg-gap { visibility: hidden; }
 
 /* ───────── 오늘 한 것: 며칠마다 하는 관리 ───────── */
-.cyc-btn { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.25; padding: 6px 14px; border-radius: 16px; text-align: left; }
+.cyc-btn { display: inline-flex; flex-direction: column; justify-content: center; align-items: flex-start; line-height: 1.25; padding: 6px 12px; border-radius: 16px; text-align: left; white-space: nowrap; }
 .cyc-btn small { font-size: 11.5px; font-weight: 400; color: var(--text-3); }
 .cyc-btn.now small, .cyc-btn[aria-pressed="true"] small { color: inherit; opacity: .85; }
 .did-sub { margin: 12px 2px 0; font-size: 12.5px; font-weight: 600; color: var(--text-2); }

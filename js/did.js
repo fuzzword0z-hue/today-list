@@ -20,6 +20,35 @@ function didDays(id, from, to) {
 }
 let didEdit = false; // 항목 고치기 상태
 
+/* ───────── 주기 관리 (7-29): 며칠마다 한 번 하는 것 (예: 하이푸 초음파 2주마다) ─────────
+ * 정해진 날짜에 반복하는 일정이 아니라 '마지막으로 한 날 + n일'이 다음 차례다 — 늦게 하면 다음 차례도 그만큼 뒤로.
+ * 오늘 한 것 카드 안의 한 줄: 차례가 오기 전엔 '12/12 · 12일 뒤'(흐리게), 차례가 되면 '할 때예요'(강조), 누르면 그 날 했어요.
+ * 지난 차례를 넘겨도 며칠 지났는지는 세지 않는다. 지난 날을 열면 그 날 한 것으로 체크 · 지우기.
+ * state.cycles = [{ id, label, every: 일, log: ['YYYY-MM-DD' …] (한 날), off? }] */
+const CYC_MAX = 4;
+const cycItems = () => state.cycles.filter((x) => !x.off);
+const cycLast = (c, upto = '9999') => c.log.filter((d) => d <= upto).slice(-1)[0] || null;
+const cycNext = (c) => (cycLast(c) ? addDays(cycLast(c), c.every) : null);
+
+function cycleRow(k) {
+  const items = cycItems();
+  if (!items.length) return '';
+  return `<div class="med-row cyc-row"><span class="med-label">관리</span>
+    ${items.map((c) => {
+      const done = c.log.includes(k);
+      const next = cycNext(c);
+      let sub = '';
+      if (k === today) {
+        if (done) sub = `다음 ${ml(addDays(k, c.every))}`;
+        else if (!next || next <= today) sub = '할 때예요';
+        else sub = `${ml(next)} · ${diffDays(next, today)}일 뒤`;
+      }
+      const now = k === today && !done && (!next || next <= today);
+      return `<button type="button" class="med-btn cyc-btn${now ? ' now' : ''}" data-cyc="${c.id}" aria-pressed="${done}">
+        ${esc(c.label)}${done ? ' ✓' : ''}${sub ? `<small>${sub}</small>` : ''}</button>`;
+    }).join('')}</div>`;
+}
+
 function renderDid() {
   const k = ui.date;
   const el = $('did');
@@ -31,7 +60,12 @@ function renderDid() {
         <button type="button" class="dy-cp-btn" data-did-edit="cancel">취소</button><button type="button" class="dy-cp-btn strong" data-did-edit="save">저장</button></div>
       ${rows.map((x, i) => `<input class="dy-cp-in" data-did-in="${x.id}" data-i="${i}" type="text" maxlength="10" enterkeyhint="done" aria-label="항목 ${i + 1}"
         placeholder="${x.id ? '' : '새 항목 (예: 산책)'}" value="${esc(x.label)}">`).join('')}
-      <p class="did-hint">이름을 지우면 그 항목이 빠져요. 지난 기록은 남아요.</p>`;
+      <p class="did-sub">며칠마다 한 번 하는 관리</p>
+      ${[...cycItems(), { id: '', label: '', every: 14 }].slice(0, CYC_MAX).map((c, i) => `<div class="cyc-edit">
+        <input class="dy-cp-in" data-cyc-in="${c.id}" data-i="${i}" type="text" maxlength="12" enterkeyhint="done" aria-label="관리 ${i + 1} 이름"
+          placeholder="${c.id ? '' : '새 관리 (예: 하이푸 초음파)'}" value="${esc(c.label)}">
+        <input class="dy-cp-in cyc-every" data-cyc-every="${c.id}" type="number" inputmode="numeric" min="1" max="365" value="${c.every}" aria-label="관리 ${i + 1} 며칠마다"><span>일마다</span></div>`).join('')}
+      <p class="did-hint">이름을 지우면 그 항목이 빠져요. 지난 기록은 남아요. 관리는 마지막으로 한 날부터 날을 세요.</p>`;
     return;
   }
   const sel = didOf(k);
@@ -42,11 +76,24 @@ function renderDid() {
       <button type="button" class="did-edit" data-did-edit="open" aria-label="항목 고치기">고치기</button></div>
     <div class="chips did-chips" role="group" aria-label="${k === today ? '오늘' : ml(k)} 한 것">${didItems().map((x) => `<button type="button" data-did="${x.id}" aria-pressed="${sel.includes(x.id)}">${esc(x.label)}</button>`).join('')}</div>
     ${medRow(k)}
+    ${cycleRow(k)}
     ${week.length ? '' : '<p class="did-hint">5분도, 단어 10개도 누르면 \'했어요\'예요.</p>'}`;
 }
 
 $('did').addEventListener('click', (e) => {
   const k = ui.date;
+  // 주기 관리: 그 날 했어요 / 지우기
+  const cb = e.target.closest('[data-cyc]');
+  if (cb) {
+    const c = state.cycles.find((x) => x.id === cb.dataset.cyc);
+    if (!c) return;
+    const on = !c.log.includes(k);
+    c.log = on ? [...c.log, k].sort() : c.log.filter((d) => d !== k);
+    save();
+    if (on) { if (navigator.vibrate) navigator.vibrate(8); toast(`${c.label} 했어요 · 다음 차례 ${md(addDays(cycLast(c), c.every))}`); }
+    renderDid();
+    return;
+  }
   // 명상 1분: 오늘은 타이머, 지난 날은 했어요/지우기 (js/med.js)
   const mb = e.target.closest('[data-med]');
   if (mb) {
@@ -84,6 +131,20 @@ $('did').addEventListener('click', (e) => {
         else state.didItems.push({ id: `c${Date.now().toString(36)}${inp.dataset.i}`, label: t });
       }
     }
+    // 주기 관리: 이름 · 며칠마다 (1–365일)
+    for (const inp of $('did').querySelectorAll('[data-cyc-in]')) {
+      const id = inp.dataset.cycIn;
+      const t = inp.value.trim();
+      const ev = $('did').querySelector(`[data-cyc-every="${id}"]`);
+      const every = Math.min(365, Math.max(1, Math.round(+ev.value) || 14));
+      const c = state.cycles.find((x) => x.id === id);
+      if (c) { if (t) { c.label = t; c.every = every; delete c.off; } else c.off = 1; }
+      else if (t) {
+        const same = state.cycles.find((x) => x.label === t);
+        if (same) { delete same.off; same.every = every; }
+        else state.cycles.push({ id: `y${Date.now().toString(36)}${inp.dataset.i}`, label: t, every, log: [] });
+      }
+    }
     save();
     toast('오늘 한 것 항목을 고쳤어요');
   }
@@ -92,5 +153,5 @@ $('did').addEventListener('click', (e) => {
   if (didEdit) { const f = $('did').querySelector('[data-did-in]'); if (f) f.focus(); }
 });
 $('did').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.target.matches('[data-did-in]')) { e.preventDefault(); $('did').querySelector('[data-did-edit="save"]').click(); }
+  if (e.key === 'Enter' && e.target.matches('[data-did-in], [data-cyc-in], [data-cyc-every]')) { e.preventDefault(); $('did').querySelector('[data-did-edit="save"]').click(); }
 });

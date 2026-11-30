@@ -1498,3 +1498,13 @@ li[role="button"]:focus-visible, .h-tg:focus-visible, .wo-cell:focus-visible { o
 .mg-bar.in-r.row-r { margin-right: -2px; }
 .mg-bar-t { position: absolute; z-index: 1; left: 3px; top: 1px; width: calc(var(--n) * (100% + 5px) - 12px); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
 .mg-gap { visibility: hidden; }
+
+/* ───────── 오늘 한 것: 며칠마다 하는 관리 ───────── */
+.cyc-btn { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.25; padding: 6px 14px; border-radius: 16px; text-align: left; }
+.cyc-btn small { font-size: 11.5px; font-weight: 400; color: var(--text-3); }
+.cyc-btn.now small, .cyc-btn[aria-pressed="true"] small { color: inherit; opacity: .85; }
+.did-sub { margin: 12px 2px 0; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.cyc-edit { display: flex; align-items: center; gap: 6px; }
+.cyc-edit .dy-cp-in:first-child { flex: 1; min-width: 0; }
+.cyc-edit .cyc-every { flex: none; width: 64px; text-align: right; }
+.cyc-edit span { flex: none; margin-top: 6px; font-size: 13px; color: var(--text-2); }

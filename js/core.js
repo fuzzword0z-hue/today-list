@@ -16,6 +16,7 @@
  *   cond: { 'YYYY-MM-DD': { ap, en, vo, vl, st, w, n, th, night } }   고양이 컨디션 (js/care.js)
  *   did: { 'YYYY-MM-DD': [id] }, didItems: [{ id, label, off }]   오늘 한 것 (운동 · 공부 · 명상 · 직접 더한 것, js/did.js)
  *   medi: { 'YYYY-MM-DD': ['am' | 'pm'] }, medId   명상 1분 (일어나서 · 자기 전, js/med.js)
+ *   cycles: [{ id, label, every, log: [날짜], off }]   며칠마다 한 번 하는 관리 (하이푸 등, js/did.js)
  *   workout, workouts, study, studies   없앤 운동 · 공부 탭의 기록 (did로 옮겼고, 백업에 그대로 남긴다)
  *   daymode: { 'YYYY-MM-DD': 'weekday' | 'weekend' }   출근일 · 쉬는 날을 기본(매주 쉬는 요일)과 다르게 고른 날
  *   offDays: [요일]   매주 쉬는 요일 (0 = 일요일, 처음엔 [1] 월요일)
@@ -116,6 +117,16 @@ function normalize(s) {
   if (!s.medId) {
     const own = s.didItems.find((x) => x.label.trim() === '명상');
     if (own) { s.medId = own.id; delete own.off; } else { s.didItems.push({ id: 'med', label: '명상' }); s.medId = 'med'; }
+  }
+  // 주기 관리 (7-29): 며칠마다 한 번 하는 것. 처음 한 번, 하이푸 초음파(2주마다, 11/28에 함)를 넣어 둔다
+  const DATE = /^\d{4}-\d{2}-\d{2}$/;
+  s.cycles = Array.isArray(s.cycles)
+    ? s.cycles.filter((x) => obj(x) && typeof x.id === 'string' && typeof x.label === 'string' && Number.isInteger(x.every) && x.every >= 1 && x.every <= 365)
+      .map((x) => ({ ...x, log: Array.isArray(x.log) ? [...new Set(x.log.filter((d) => typeof d === 'string' && DATE.test(d)))].sort() : [] }))
+    : [];
+  if (!s.cycFrom) {
+    if (!s.cycles.some((x) => x.label.includes('하이푸'))) s.cycles.push({ id: 'hifu', label: '하이푸 초음파', every: 14, log: ['2026-11-28'] });
+    s.cycFrom = 1;
   }
   s.daymode = obj(s.daymode) ? s.daymode : {};
   if (!Array.isArray(s.offDays) || !s.offDays.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) s.offDays = [1];

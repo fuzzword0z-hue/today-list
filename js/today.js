@@ -30,6 +30,7 @@ function renderToday() {
   label.textContent = total > 0 && done === total ? '모두 완료'
     : `${done} / ${total}${moved ? ` · 미룸 ${moved}` : ''}`;
 
+  renderQuote();
   renderReportBanners();
   renderBudgetBanner();
   renderCarePrompts();

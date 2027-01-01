@@ -13,6 +13,8 @@
  *   months: { 'YYYY-MM': { v: { 항목 id: 원 }, plan: { 계획 id: 원 }, fund?: 비상금 잔액, draw?: 비상금에서 꺼낸 돈,
  *                          bal: { 모은 돈 항목 id: 통장 잔액 }, got?: [이미 산 계획 id], memo? } }
  *   쓸 돈 계획에서 이미 산 것은 '샀어요'(got)로 체크 → '샀어요 n · 앞으로 쓸 돈 n · 할부 n'으로 나눠 본다 (7-25).
+ *   샀어요를 누른 달에는 나중에 항목을 빼도 그 달 계획에 남는다. 한 번만 쓰는 돈은 '이번 달만'(cats[].once = 'YYYY-MM') —
+ *   그 달에만 보이고 다음 달로 이어지지 않아서 매달 지울 필요가 없다 (7-34).
  *   남은 돈이 모자란 달은 비상금에서 채운 금액(draw)을 적고, 남은 돈 = 들어온 − 나간 − 모은 + 꺼낸 돈.
  *   모아 둔 돈(bal)은 생각날 때 적는 통장 잔액 — 안 적은 달은 마지막에 적은 금액을 보여 준다 (투자 계좌는 오르내려서 자동으로 더하지 않는다).
  *   '비상금' 항목(id emerg)의 잔액은 fund에 둔다.
@@ -71,9 +73,14 @@ function planVal(ym, c) {
   }
   return c.amt || 0;
 }
-const bCats = (ym) => B().cats.filter((c) => !c.off || (bm(ym).plan || {})[c.id] !== undefined);
+/* 계획 줄 이름 아래: '샀어요' · '이번 달만 빼기' */
+const planNote = (c, got) => [got ? '샀어요' : '', c.once ? '이번 달만' : ''].filter(Boolean).join(' · ')
+  + (c.once ? ` <button type="button" class="b-link" data-bonce-del="${c.id}" aria-label="${esc(c.label)} 빼기">빼기</button>` : '');
+/* 그 달 계획 항목: 이번 달만 항목은 그 달에만, 뺀 항목도 그 달에 금액을 적었거나 샀어요를 눌렀으면 남긴다 */
+const bCats = (ym) => B().cats.filter((c) => (c.once ? c.once === ym
+  : !c.off || (bm(ym).plan || {})[c.id] !== undefined || gotOf(ym).includes(c.id)));
 /* 쓸 돈 계획 나눠 보기: 샀어요 체크한 것 · 앞으로 쓸 것 · 할부 (다음 달 카드값에 이미 정해진 몫) */
-const gotOf = (ym) => (Array.isArray(bm(ym).got) ? bm(ym).got : []);
+function gotOf(ym) { return Array.isArray(bm(ym).got) ? bm(ym).got : []; }
 function planSplit(ym) {
   const got = gotOf(ym);
   const r = { got: 0, left: 0, inst: instDue(ymAdd(ym, 1)).reduce((a, x) => a + instAmt(x), 0) };
@@ -121,6 +128,7 @@ function bEnsure(ym) {
 
 let bEdit = false;    // 항목 고치기
 let bInstAdd = false; // 할부 적기 칸
+let bOnceAdd = false; // 이번 달만 쓸 돈 적기 칸
 
 function renderBudget() {
   const el = $('budget');
@@ -158,7 +166,7 @@ function renderBudget() {
   const got = gotOf(ym);
   const plans = bCats(ym).map((c) => `<div class="b-row b-plan${got.includes(c.id) ? ' got' : ''}">
       <button type="button" class="b-got" data-bgot="${c.id}" aria-pressed="${got.includes(c.id)}" aria-label="${esc(c.label)} 샀어요"><span class="check">${CHECK_SVG}</span></button>
-      <span class="b-lab">${esc(c.label)}<small>${got.includes(c.id) ? '샀어요' : ''}</small></span>
+      <span class="b-lab">${esc(c.label)}<small>${planNote(c, got.includes(c.id))}</small></span>
       ${inp(`data-bp="${c.id}"`, planVal(ym, c), c.label)}<span class="b-unit">원</span></div>`).join('');
   const dueNext = instDue(next);
   const active = B().inst.filter((x) => instLeft(x, ym) > 0 || ym < x.start || x.done === ym);
@@ -185,6 +193,12 @@ function renderBudget() {
       <p class="b-split" data-bsplit>${splitText(ym)}</p>
       ${plans}
       ${dueNext.map((x) => `<div class="b-row b-ro"><span class="b-lab">할부 · ${esc(x.label)}<small>${ymDiff(x.start, next) + 1}/${x.n}회</small></span><span class="b-ro-v">${won(instAmt(x))}</span></div>`).join('')}
+      ${bOnceAdd ? `<div class="b-inst-form">
+          <input class="b-text" id="bo-label" type="text" maxlength="30" placeholder="무엇 (예: 고양이 병원비 2차)" aria-label="이번 달만 쓸 돈 이름">
+          <input class="b-in" id="bo-amt" type="text" inputmode="numeric" placeholder="금액" aria-label="이번 달만 쓸 돈 금액">
+          <button type="button" class="b-mini strong" data-bonce="save">더하기</button><button type="button" class="b-mini" data-bonce="cancel">취소</button>
+          <p class="b-sub">이 달 계획에만 들어가고 다음 달로 이어지지 않아요.</p></div>`
+        : '<button type="button" class="b-add" data-bonce="open">+ 이번 달만 쓸 돈</button>'}
     </section>
     <section class="b-card"><div class="b-head"><b>할부</b><span class="b-sum">${active.some((x) => x.done !== ym) ? `${active.filter((x) => x.done !== ym).length}건` : ''}</span></div>
       ${active.length ? active.map((x) => (x.done === ym
@@ -238,7 +252,8 @@ function budgetEditHtml() {
       <button type="button" class="dy-cp-btn" data-bsave="0">취소</button><button type="button" class="dy-cp-btn strong" data-bsave="1">저장</button></div>
     <p class="b-sub">금액을 적으면 '매달 같은 돈'으로 다음 달에도 자동으로 채워지고, 비우면 매달 적는 칸이에요.</p>
     ${B_GROUPS.map(([g, name]) => group(name, g, B().items.filter((x) => x.g === g && !x.off))).join('')}
-    ${group('다음 급여일까지 쓸 돈 (계획)', 'cat', B().cats.filter((c) => !c.off))}`;
+    ${group('다음 급여일까지 쓸 돈 (계획)', 'cat', B().cats.filter((c) => !c.off && !c.once))}
+    <p class="b-sub">'이번 달만' 항목은 여기에 없어요 — 그 달 계획에서 '빼기'로 지워요.</p>`;
 }
 
 function saveBudgetEdit() {
@@ -261,7 +276,7 @@ function saveBudgetEdit() {
       seen.add(x.id);
     }
     // 목록에서 지운 항목은 빼 둔다 (지난 달에 적은 금액은 그 달 표에 남는다)
-    for (const x of arr) if ((kind === 'cat' || x.g === kind) && !seen.has(x.id)) x.off = 1;
+    for (const x of arr) if ((kind === 'cat' ? !x.once : x.g === kind) && !seen.has(x.id)) x.off = 1; // 이번 달만 항목은 이 목록에 없다
   }
   save();
 }
@@ -358,9 +373,38 @@ $('budget').addEventListener('click', (e) => {
     gb.setAttribute('aria-pressed', String(on));
     const row = gb.closest('.b-plan');
     row.classList.toggle('got', on);
-    row.querySelector('.b-lab small').textContent = on ? '샀어요' : '';
+    row.querySelector('.b-lab small').innerHTML = planNote(B().cats.find((x) => x.id === id) || {}, on);
     if (on && navigator.vibrate) navigator.vibrate(8);
     updateBudgetSums();
+    return;
+  }
+  // 이번 달만 쓸 돈: 더하기 · 빼기
+  const ob = e.target.closest('[data-bonce]');
+  if (ob) {
+    const a = ob.dataset.bonce;
+    if (a === 'save') {
+      const label = $('bo-label').value.trim();
+      const amt = digits($('bo-amt').value);
+      if (!label || !amt) { toast('이름과 금액을 적어 주세요'); return; }
+      bOnceAdd = false;
+      undoable(`이번 달만 쓸 돈 ${label} ${won(amt)}을 더했어요`, () => { B().cats.push({ id: uid(), label, amt, once: ym }); });
+      return;
+    }
+    bOnceAdd = a === 'open';
+    renderBudget();
+    if (bOnceAdd) $('bo-label').focus();
+    return;
+  }
+  const od = e.target.closest('[data-bonce-del]');
+  if (od) {
+    const c = B().cats.find((x) => x.id === od.dataset.bonceDel);
+    if (c) {
+      undoable(`${c.label}을 뺐어요`, () => {
+        B().cats = B().cats.filter((x) => x.id !== c.id);
+        const m = B().months[c.once];
+        if (m) { delete (m.plan || {})[c.id]; if (Array.isArray(m.got)) { m.got = m.got.filter((x) => x !== c.id); if (!m.got.length) delete m.got; } }
+      });
+    }
     return;
   }
   if (e.target.closest('[data-bdrawfill]')) {

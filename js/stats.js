@@ -252,7 +252,7 @@ function renderHabits(start, end) {
   if (ui.mode === 'year') {
     const y = parse(start).getFullYear();
     const head = Array.from({ length: 12 }, (_, m) => `<span>${m + 1}</span>`).join('');
-    grid = `<div class="hb-row hb-head"><span class="hb-lab"></span><div class="hb-grid" style="--n:12">${head}</div><span class="hb-sum">일</span></div>
+    grid = `<div class="hb-row hb-head"><span class="hb-lab"></span><div class="hb-grid" style="--n:12">${head}</div><span class="hb-sum">합계</span></div>
       ${items.map((x) => row(x, Array.from({ length: 12 }, (_, m) => {
         const a = `${y}-${pad(m + 1)}-01`;
         const b = monthEnd(a);
@@ -269,7 +269,7 @@ function renderHabits(start, end) {
       const d = parse(k).getDate();
       return `<span>${ui.mode === 'week' ? WD[parse(k).getDay()] : [1, 10, 20].includes(d) || d === n ? d : ''}</span>`;
     }).join('');
-    grid = `<div class="hb-row hb-head"><span class="hb-lab"></span><div class="hb-grid" style="--n:${n}">${head}</div><span class="hb-sum">일</span></div>
+    grid = `<div class="hb-row hb-head"><span class="hb-lab"></span><div class="hb-grid" style="--n:${n}">${head}</div><span class="hb-sum">합계</span></div>
       ${items.map((x) => row(x, days.map((k) => {
         const c = habitCell(x, k);
         return `<button class="hb-cell${c ? ` ${c}` : ''}${k > today ? ' future' : ''}${k === today ? ' today' : ''}${k === ui.sel ? ' sel' : ''}" data-k="${k}" aria-label="${md(k)} ${esc(x.label)}${c ? ' 했어요' : ''}"></button>`;

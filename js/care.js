@@ -215,6 +215,7 @@ function renderCond() {
       <textarea class="cond-memo" id="cond-memo" aria-label="고양이 컨디션 메모" rows="2" maxlength="500" placeholder="메모 (먹은 양, 약 반응, 특이 사항 등)">${c && c.n ? esc(c.n) : ''}</textarea>
       <p class="cond-help">고른 항목을 한 번 더 누르면 지워져요. 진료 전 요약과 월간 리포트에 쓰여요.</p>
     </div>` : ''}`;
+  if (open) growText($('cond-memo'));
 }
 
 /* 구토 줄: [+ 종류]를 누르면 1회씩 더해지고, 아래 목록의 줄을 누르면 고친다 */
@@ -314,6 +315,7 @@ $('cond').addEventListener('input', (e) => {
     setCond(ui.date, 'w', w > 0 && w < 30 ? Math.round(w * 100) / 100 : null);
   } else if (e.target.id === 'cond-memo') {
     setCond(ui.date, 'n', e.target.value.trim() || null, true);
+    growText(e.target);
   } else return;
   updateCondHead();
 });

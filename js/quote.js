@@ -406,8 +406,9 @@ function quoteOf(k) {
 
 function renderQuote() {
   const q = quoteOf(ui.date);
-  $('quote').innerHTML = `<p class="q-label">${ui.date === today ? '오늘의 명언' : `${ml(ui.date)}의 명언`}</p>
-    <p class="q-ja" lang="ja">${esc(q.ja)}</p>
+  // 제목은 화면에 쓰지 않고 읽기 도구에만 (7-37)
+  $('quote').setAttribute('aria-label', ui.date === today ? '오늘의 명언' : `${ml(ui.date)}의 명언`);
+  $('quote').innerHTML = `<p class="q-ja" lang="ja">${esc(q.ja)}</p>
     <p class="q-ko">${esc(q.ko)}</p>
     ${q.by ? `<p class="q-by" lang="ja">— ${esc(q.by)}</p>` : ''}`;
 }

@@ -109,7 +109,7 @@ $('care').addEventListener('click', (e) => {
 
 /* ───────── 쉬는 날 고르기 (근무표 · 연차) ─────────
  * 기본은 '매주 쉬는 요일'(월요일). 스케줄 휴무·연차·공휴일 다음 날 휴관은 이 모드에서 날짜를 눌러 바꾼다.
- * 쉬는 날은 달력에 '휴'로 표시되고, 오늘 화면 머리('· 쉬는 날')와 리포트가 이 기준을 따른다. */
+ * 쉬는 날은 달력에 회색 칸으로 표시되고, 오늘 화면 머리('· 쉬는 날')와 리포트가 이 기준을 따른다. */
 let offEdit = false;
 
 function renderOffBar() {
@@ -173,7 +173,7 @@ function renderMonthGrid(start, end) {
   let doseSeen = false, skipSeen = false, symSeen = false, offSeen = false;
   for (let k = start; k <= end; k = addDays(k, 1)) {
     const evs = eventsOn(k);
-    // 반복 케어(투약)는 칸을 차지하지 않게 날짜 옆 작은 알약 표시로만 보여 준다
+    // 반복 케어(투약)는 칸을 차지하지 않게 날짜 아래 작은 점으로만 보여 준다
     const doses = evs.filter(isDose);
     const rest = evs.filter((ev) => !isDose(ev));
     // 여러 날 일정을 먼저 제 줄에 (그 줄이 비면 빈 칸으로 높이를 맞춘다), 그다음 하루짜리
@@ -195,8 +195,6 @@ function renderMonthGrid(start, end) {
     // 고양이 컨디션에 이상(식욕 저하·구토·설사 등)이 기록된 날
     const sym = hasSymptom(condOf(k));
     if (sym) symSeen = true;
-    const s = (state.days[k] || []);
-    const tasks = s.length ? `<span class="mg-tasks">${s.filter((t) => t.d).length}/${s.length}</span>` : '';
     const wd = parse(k).getDay();
     const off = dayMode(k) === 'weekend';
     if (off) offSeen = true;
@@ -207,11 +205,10 @@ function renderMonthGrid(start, end) {
     if (wd === 0) cls.push('sun');
     if (wd === 6) cls.push('sat');
     html += `<button class="${cls.join(' ')}" data-k="${k}" aria-label="${mdw(k)}${off ? ' 쉬는 날' : ''} 일정 ${evs.length}개"${offEdit ? ` aria-pressed="${off}"` : ''}>
-      <span class="mg-top"><span class="mg-num">${parse(k).getDate()}</span>${dose}${sym ? '<i class="sym"></i>' : ''}${off ? '<i class="off-mark">휴</i>' : ''}</span>
+      <span class="mg-top"><span class="mg-num">${parse(k).getDate()}</span>${dose}${sym ? '<i class="sym"></i>' : ''}</span>
       ${shown.slice(0, 2).map((ev) => (!ev ? '<span class="mg-ev mg-gap" aria-hidden="true">&nbsp;</span>'
         : laneOf.has(ev.id) ? bar(ev, k) : `<span class="mg-ev cat-${ev.cat}">${esc(ev.title)}</span>`)).join('')}
       ${hidden ? `<span class="mg-more">+${hidden}</span>` : ''}
-      ${tasks}
     </button>`;
   }
   $('month').innerHTML = `<div class="mg">${html}</div>`;
@@ -221,8 +218,7 @@ function renderMonthGrid(start, end) {
     doseSeen ? '<span><i class="dose given"></i>투약 완료</span><span><i class="dose planned"></i>예정</span><span><i class="dose missed"></i>기록 없음</span>' : '',
     skipSeen ? '<span><i class="dose skipped"></i>못 함</span>' : '',
     symSeen ? '<span><i class="sym"></i>컨디션 이상</span>' : '',
-    offSeen ? '<span><i class="off-mark">휴</i>쉬는 날</span>' : '',
-    '<span class="mg-tasks-key">3/5 할 일</span>',
+    offSeen ? '<span><i class="off-sw"></i>쉬는 날</span>' : '',
   ].join('');
 }
 
@@ -257,7 +253,7 @@ function renderDayPanel() {
     ${evs.length ? `<ul class="ev-list">${evs.map((ev) => eventRow(ev, k)).join('')}</ul>` : '<p class="dp-empty">일정이 없어요</p>'}
     ${condOf(k) ? `<button class="dp-cond" id="dp-cond"><span class="dp-cond-ic">${PAW_SVG}</span><span class="${hasSymptom(condOf(k)) ? 'bad' : ''}">${esc(condSummary(condOf(k)))}</span><span>›</span></button>` : ''}
     <button class="dp-tasks" id="dp-tasks">
-      <span>할 일 ${items.length ? `${done}/${items.length} 완료` : '없음'}</span><span>할 일 보기 ›</span>
+      <span>${done ? `끝낸 일 ${done}개` : items.length ? `할 일 ${items.length}개` : '할 일 없음'}</span><span>할 일 보기 ›</span>
     </button>`;
 }
 

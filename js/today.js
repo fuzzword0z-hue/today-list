@@ -4,6 +4,8 @@
 
 const CARRY_DAYS = 7;
 const dayItems = (k) => state.days[k] || (state.days[k] = []);
+let doneOpen = null; // 끝낸 일 펼침 (null = 기본: 오늘은 접고, 지난 날은 펼친다). 날짜를 옮기면 기본으로
+const doneShown = () => doneOpen ?? ui.date < today;
 const findTask = (id) => (state.days[ui.date] || []).find((t) => t.id === id);
 
 function renderToday() {
@@ -16,19 +18,7 @@ function renderToday() {
   let rel = relDay(k);
   if (d.getFullYear() !== parse(today).getFullYear()) rel = `${d.getFullYear()}년 · ${rel}`;
   $('date-sub').textContent = `${rel}${dayMode(k) === 'weekend' ? ' · 쉬는 날' : ''}`;
-  $('date-sub').classList.toggle('is-today', diff === 0);
   $('go-today').hidden = diff === 0;
-
-  // 진행률
-  const total = items.length;
-  const done = items.filter((t) => t.d).length;
-  const moved = items.filter((t) => t.m).length;
-  $('progress').hidden = total === 0;
-  $('progress-fill').style.width = total ? `${(done / total) * 100}%` : '0';
-  const label = $('progress-label');
-  label.classList.toggle('all', total > 0 && done === total);
-  label.textContent = total > 0 && done === total ? '모두 완료'
-    : `${done} / ${total}${moved ? ` · 미룸 ${moved}` : ''}`;
 
   renderQuote();
   renderReportBanners();
@@ -45,18 +35,19 @@ function renderToday() {
   renderDid();
   renderCond();
 
-  // 목록: 할 일 → 완료(완료한 순서) → 미룸
+  // 목록: 할 일 → 끝낸 일(끝낸 순서, 한 줄로 접힘) → 미룸. '3/5' 같은 진행률은 보여 주지 않는다 (7-37)
   const active = items.filter((t) => !t.d && !t.m);
   const doneList = items.filter((t) => t.d).sort((a, b) => (a.at || 0) - (b.at || 0));
   const movedList = items.filter((t) => t.m);
 
-  // 일정이나 오늘 한 것·컨디션 카드가 위에 있으면 '할 일' 제목으로 구분
-  let html = (evs.length || !$('did').hidden || !$('cond').hidden) && items.length ? '<li class="section-head">할 일</li>' : '';
-  html += active.map(row).join('');
-  if (doneList.length) html += `<li class="section-head">완료 ${doneList.length}</li>` + doneList.map(row).join('');
+  let html = active.length ? `<li class="section-head">할 일</li>${active.map(row).join('')}` : '';
+  if (doneList.length) {
+    html += `<li><button type="button" class="fold" id="done-fold" aria-expanded="${doneShown()}"><span>끝낸 일 ${doneList.length}</span>${FOLD_SVG}</button></li>`;
+    if (doneShown()) html += doneList.map(row).join('');
+  }
   if (movedList.length) html += `<li class="section-head">미룸 ${movedList.length}</li>` + movedList.map(row).join('');
   $('list').innerHTML = html;
-  $('empty').hidden = total > 0;
+  $('empty').hidden = items.length > 0;
 
   if (ui.editing) {
     const li = $('list').querySelector(`[data-id="${ui.editing}"]`);
@@ -64,6 +55,7 @@ function renderToday() {
   }
 }
 
+const FOLD_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 function row(t) {
   const cls = ['task'];
   if (t.d) cls.push('done');
@@ -132,10 +124,16 @@ function toggle(id) {
   const t = findTask(id);
   if (!t) return;
   if (t.m) { toast(`${md(t.m)}로 미룬 할 일이에요`); return; }
+  if (!t.d && navigator.vibrate) navigator.vibrate(8);
+  if (!t.d && !doneShown()) {
+    // 접힌 '끝낸 일'로 들어가 눈앞에서 사라지므로, 잘못 눌렀을 때 바로 되돌릴 수 있게
+    undoable('끝냈어요', () => { t.d = 1; t.at = Date.now(); });
+    $('done-fold').classList.add('pop');
+    return;
+  }
   t.d = t.d ? 0 : 1;
   if (t.d) t.at = Date.now(); else delete t.at;
   save();
-  if (t.d && navigator.vibrate) navigator.vibrate(8);
   renderToday();
   const li = $('list').querySelector(`[data-id="${id}"]`);
   if (li && t.d) li.classList.add('pop');
@@ -200,6 +198,12 @@ const list = $('list');
 let g = null;
 const SWIPE = 90;
 
+list.addEventListener('click', (e) => {
+  if (!e.target.closest('#done-fold')) return;
+  doneOpen = !doneShown();
+  renderToday();
+  $('done-fold').focus({ preventScroll: true });
+});
 list.addEventListener('pointerdown', (e) => {
   const li = e.target.closest('.task');
   if (!li || ui.editing || e.button > 0) return;
@@ -288,6 +292,7 @@ list.addEventListener('keydown', (e) => {
 function goDate(k) {
   ui.date = k;
   ui.editing = null;
+  doneOpen = null;
   if (route().view !== 'today') go('today');
   else renderToday();
   $('today-scroll').scrollTop = 0;

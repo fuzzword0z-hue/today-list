@@ -233,7 +233,7 @@ function updateDiaryCount() {
   const n = diaryLines(t);
   $('dy-count').textContent = n ? `${n}줄` : ''; // 분모(20줄)는 보여 주지 않는다 — 한 줄이면 충분해서
   const rec = diaryOf(ui.diaryDate);
-  $('dy-status').textContent = rec ? `저장됨 · ${hhmm(rec.at)}` : '쓰면 바로 저장돼요 · 한 줄이면 충분해요';
+  $('dy-status').textContent = rec ? `저장됨 · ${hhmm(rec.at)}` : '';
   const st = $('dy-star');
   st.hidden = !rec;
   st.setAttribute('aria-pressed', String(!!(rec && rec.s)));

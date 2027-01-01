@@ -1,12 +1,15 @@
 'use strict';
 
 /* ═════════════════ 일기 ═════════════════
- * 하루에 한 장. 맨 위 '나침반'(내가 지향하는 문장) 아래에:
- *   ① 오늘 해낸 것 — 한 줄만 보이고 [+ 한 줄 더]로 세 줄까지 (빈 칸 여러 개가 숙제처럼 보이지 않게, 7-20).
+ * 하루에 한 장. 맨 위 '나침반'(내가 지향하는 문장)과 다시 만난 기억(한 달 전 · 1년 전 같은 날 담아 둔 것) 아래에,
+ * 먼저 털어내고 좋은 것으로 하루를 닫는 순서 (7-36):
+ *   ① 털어내기 — 마음 이름을 고르고 걸린 것을 아무렇게나. '접기'로 눈앞에서 치우고, 할 수 있는 일은 '내일 할 일로', '쓴 글 지우기'도 된다.
+ *      '부정'이라고 부르지 않는다 (감정을 나쁜 것으로 판단하지 않게). 글은 리포트의 '기억에 남는 순간'에 나오지 않고 피드백용 복사에만 들어간다.
+ *      무거운 마음을 고르면 '아끼는 친구에게 하듯 나에게 한마디' 칸이 열린다
+ *   ② 오늘 해낸 것 — 한 줄만 보이고 [+ 한 줄 더]로 세 줄까지 (빈 칸 여러 개가 숙제처럼 보이지 않게, 7-20).
  *      앱 기록(끝낸 할 일 · 오늘 한 것 · 케어)을 칩으로 보여 주고, 누르면 줄에 들어간다
  *      ("내가 나를 인정한다"는 말이 공허하지 않게, 나를 믿을 근거를 실제 기록에서 꺼내 준다)
- *   ② 감사일기 — 한 줄에 하나씩. 줄 수만 보여 준다 (분모 없음 — 한 줄이면 충분)
- *   ③ 마음에 이름 붙이기 — 무거운 마음을 고르면 '아끼는 친구에게 하듯 나에게 한마디' 칸이 열린다
+ *   ③ 담아 두기 — 감사한 일과 좋았던 순간 (예전 감사일기가 그대로 여기에 보인다). ★를 누르면 리포트와 다시 만난 기억에 먼저 나온다
  *   '더 쓰고 싶을 때'(접힘) 안에: ④ 오늘의 질문 (하루 하나씩 돌아가며)
  *   나를 채우는 시간 — 혼자 회복(폰 없이 15분 · 독서 · 호흡 · 햇볕 …)과 연결(짧은 대화 · 안부 · 고마움 · 도움 청하기).
  *      이미 혼자 잘 지내는 사람에게는 '얼마나 자주 혼자'보다 '내가 고른 혼자인지'와 반대쪽인 '기대는 연결'이 연습 거리라서
@@ -16,19 +19,19 @@
  * 욕구를 없애는 게 아니라 끌려다니지 않는 연습이라, 모두 '알아차린 것'을 쌓는 곳이다:
  * 점수 · 연속 기록을 붙이지 않고, 안 쓴 날을 탓하지 않는다. 감정은 이름만 붙이고, 숫자는 행동과 환경에만 쓴다.
  *
- * state.diary = { 'YYYY-MM-DD': { t: 감사일기 글, at } }   글을 다 지우면 그 날은 지운다
- * state.mind  = { 'YYYY-MM-DD': { own: [세 줄], feel: [마음 이름], self: 나에게 한마디, q: { t: 질문, a: 답 }, qi: 다른 질문으로 넘긴 수,
+ * state.diary = { 'YYYY-MM-DD': { t: 담아 둔 글, at, s?: ★ 오래 기억하기, h?: 다시 만난 기억에 띄우지 않기 } }   글을 다 지우면 그 날은 지운다
+ * state.mind  = { 'YYYY-MM-DD': { vent: 털어낸 글, ventFold: 접어 둠, own: [세 줄], feel: [마음 이름], self: 나에게 한마디, q: { t: 질문, a: 답 }, qi: 다른 질문으로 넘긴 수,
  *                                  fill: [FILL_REST · FILL_LINK id 또는 직접 더한 이름], sh: [{ at, when, feel: [], act: [], nb, t }] } }
  *   (예전 '혼자만의 시간' alone은 처음 열 때 fill로 옮긴다 — core.js normalize)
  * state.compass = [문장]   state.compassHide = 접어 둠   state.feelCustom = [직접 더한 마음 이름]   state.fillCustom = [직접 더한 회복 활동]
  * 이 휴대폰에만 저장되고, 백업 파일(내보내기)에 함께 담긴다. 하루는 다른 탭처럼 새벽 4시에 바뀐다.
  * 피드백은 앱이 하지 않는다: '이번 달 일기 복사'로 채팅에 붙여 넣으면 감사 · 인정 · 흔들린 순간의 패턴과
- * 힘들었던 부분의 인지 왜곡, 생각 · 감정을 돌려 볼 방향을 같이 살펴본다. 리포트에는 숫자만 넣는다. */
+ * 힘들었던 부분의 인지 왜곡, 생각 · 감정을 돌려 볼 방향을 같이 살펴본다. */
 
 const DIARY_MAX = 2000; // 하루 최대 글자 수 (저장 공간을 위해)
 const OWN_N = 3;
-const FEELS = ['외로움', '서운함', '인정받고 싶음', '불안', '지침', '슬픔', '화남', '편안함', '뿌듯함', '기쁨', '설렘', '고마움'];
-const FEELS_HEAVY = new Set(['외로움', '서운함', '인정받고 싶음', '불안', '지침', '슬픔', '화남']);
+const FEELS = ['외로움', '서운함', '인정받고 싶음', '불안', '지침', '속상함', '슬픔', '화남', '편안함', '뿌듯함', '기쁨', '설렘', '고마움'];
+const FEELS_HEAVY = new Set(['외로움', '서운함', '인정받고 싶음', '불안', '지침', '속상함', '슬픔', '화남']);
 const FEEL_CUSTOM_MAX = 12;
 /* 오늘의 질문: 지향점 글의 연습과 나침반 문장에서 (날마다 하나씩 돌아가며) */
 const QUESTIONS = [
@@ -66,7 +69,10 @@ const mindOf = (k) => state.mind[k] || {};
 const ownOf = (m) => arr(m.own).filter((t) => typeof t === 'string' && t.trim());
 const shOf = (m) => arr(m.sh).filter((x) => x && typeof x === 'object');
 /* 그 날 마음 기록에 내용이 있는지 (질문을 넘긴 표시 qi만 있는 건 빼고) */
-const mindHas = (m) => !!(m && (ownOf(m).length || arr(m.feel).length || m.self || (m.q && m.q.a) || arr(m.fill).length || shOf(m).length));
+const mindHas = (m) => !!(m && (m.vent || m.ventFold || ownOf(m).length || arr(m.feel).length || m.self || (m.q && m.q.a) || arr(m.fill).length || shOf(m).length));
+/* 글을 쓴 날: 담아 두기 또는 털어내기 (리포트의 '일기 쓴 날') */
+const wroteOn = (k) => !!diaryOf(k) || !!(mindOf(k).vent || mindOf(k).ventFold);
+const wroteDays = (from, to) => [...new Set([...Object.keys(state.diary), ...Object.keys(state.mind)])].filter((k) => k >= from && k <= to && wroteOn(k));
 const dayHas = (k) => !!diaryOf(k) || mindHas(state.mind[k]);
 const pairLabel = (list, v) => (list.find(([x]) => x === v) || [])[1] || '';
 const hhmm = (ms) => { const d = new Date(ms); return `${d.getHours()}:${pad(d.getMinutes())}`; };
@@ -95,6 +101,8 @@ function renderDiary() {
   $('dy-next').disabled = k >= today;
 
   renderCompass();
+  renderMemory();
+  renderOut();
   renderOwn();
   const ta = $('dy-text');
   const rec = diaryOf(k);
@@ -105,11 +113,10 @@ function renderDiary() {
   }
   const d = parse(k);
   ta.placeholder = diff === 0
-    ? '예: 퇴근길 노을이 예뻤다\n고양이가 밥을 잘 먹었다\n동료가 커피를 사 줬다'
-    : `${d.getMonth() + 1}월 ${d.getDate()}일에 감사했던 일`;
+    ? '오늘 오래 기억하고 싶은 장면 하나'
+    : `${d.getMonth() + 1}월 ${d.getDate()}일에 감사했거나 좋았던 것`;
   growText(ta);
   updateDiaryCount();
-  renderFeel();
   renderQuestion();
   renderFill();
   renderShakes();
@@ -154,7 +161,7 @@ $('dy-compass').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.matches('[data-cpi]')) { e.preventDefault(); $('dy-compass').querySelector('[data-cp="save"]').click(); }
 });
 
-/* ───────── ① 오늘 내 기준으로 인정하는 것 3가지 ───────── */
+/* ───────── ② 오늘 해낸 것 ───────── */
 /* 앱 기록에서 꺼낸 '지킨 약속' (그 날): 할 일 · 공부 · 운동 · 스쿼트 · 케어 · 잠 · 과자 */
 function keptPromises(k) {
   const out = [];
@@ -220,31 +227,76 @@ $('dy-own').addEventListener('input', (e) => {
   if (had !== dayHas(k)) renderDiaryMonth();
 });
 
-/* ───────── ② 감사일기: 줄 수 · 저장 표시 ───────── */
+/* ───────── ③ 담아 두기: 줄 수 · 저장 표시 · ★ 오래 기억하기 ───────── */
 function updateDiaryCount() {
   const t = $('dy-text').value;
   const n = diaryLines(t);
   $('dy-count').textContent = n ? `${n}줄` : ''; // 분모(20줄)는 보여 주지 않는다 — 한 줄이면 충분해서
   const rec = diaryOf(ui.diaryDate);
   $('dy-status').textContent = rec ? `저장됨 · ${hhmm(rec.at)}` : '쓰면 바로 저장돼요 · 한 줄이면 충분해요';
+  const st = $('dy-star');
+  st.hidden = !rec;
+  st.setAttribute('aria-pressed', String(!!(rec && rec.s)));
+  st.textContent = rec && rec.s ? '★ 오래 기억할게요' : '☆ 오래 기억하기';
 }
+$('dy-star').addEventListener('click', () => {
+  const k = ui.diaryDate;
+  const rec = diaryOf(k);
+  if (!rec) return;
+  const next = { ...rec, s: !rec.s };
+  if (next.s) delete next.h; else delete next.s; // 다시 ★하면 다시 만난 기억에도 나온다
+  state.diary[k] = next;
+  save();
+  updateDiaryCount();
+  renderDiaryMonth();
+});
 
-/* ───────── ③ 마음에 이름 붙이기 · 나에게 한마디 ───────── */
-function renderFeel() {
+/* ───────── ① 털어내기: 마음 이름 · 마음에 걸린 것 · 접기 ───────── */
+/* 마음 이름은 자주 고른 것부터 여덟 개 (보고 있는 날은 빼고 세서, 누르는 동안 자리가 바뀌지 않게), 나머지는 '더 보기' */
+const FEEL_SHOW = 8;
+let feelAll = false;  // 마음 이름을 모두 펼침
+let outOpen = false;  // 접어 둔 털어내기를 잠깐 펼침 (다른 날 · 다른 탭으로 가면 다시 접힌다)
+let outTask = false;  // '내일 할 일로' 입력 칸을 연 상태
+function feelNames(k) {
+  const n = {};
+  for (const d in state.mind) if (d !== k) for (const f of arr(state.mind[d].feel)) n[f] = (n[f] || 0) + 1;
+  return [...new Set([...FEELS, ...state.feelCustom])].map((f, i) => [f, n[f] || 0, i])
+    .sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(([f]) => f);
+}
+const outNext = (k) => (k === today ? addDays(today, 1) : today); // 지난 날에 쓰면 오늘 할 일로
+
+function renderOut() {
   const k = ui.diaryDate;
   const m = mindOf(k);
   const sel = arr(m.feel);
-  const all = [...FEELS, ...state.feelCustom.filter((f) => !FEELS.includes(f)), ...sel.filter((f) => !FEELS.includes(f) && !state.feelCustom.includes(f))];
+  const el = $('dy-out');
+  if (m.ventFold && !outOpen) {
+    el.innerHTML = `<div class="wo-head"><span class="wo-name">털어내기</span></div>
+      <button type="button" class="dy-fold" data-out="open"><b>${[m.vent ? '털어냈어요' : '털고 지웠어요', sel.map(esc).join(', ')].filter(Boolean).join(' · ')}</b><span>다시 보기 ›</span></button>`;
+    return;
+  }
+  const names = feelNames(k);
+  const top = feelAll ? names : names.slice(0, FEEL_SHOW);
+  const shown = [...top, ...sel.filter((f) => !top.includes(f))];
   const heavy = sel.some((f) => FEELS_HEAVY.has(f)) || shOf(m).length;
-  $('dy-feel').innerHTML = `<div class="wo-head"><span class="wo-name">지금 마음에 이름 붙이기</span><span class="wo-target">여러 개 · 눌러 없애지 말고 알아차리기만</span></div>
-    <div class="chips dy-chips" role="group" aria-label="마음 이름">${all.map((f) => `<button type="button" data-feel="${esc(f)}" aria-pressed="${sel.includes(f)}">${esc(f)}</button>`).join('')}
+  const day = k === today ? '내일' : '오늘';
+  el.innerHTML = `<div class="wo-head"><span class="wo-name">털어내기</span><span class="wo-target">문장이 안 돼도, 안 써도 괜찮아요</span></div>
+    <div class="chips dy-chips" role="group" aria-label="마음 이름">${shown.map((f) => `<button type="button" data-feel="${esc(f)}" aria-pressed="${sel.includes(f)}">${esc(f)}</button>`).join('')}
+      ${names.length > FEEL_SHOW ? `<button type="button" class="dy-add-chip" data-feel-all aria-expanded="${feelAll}">${feelAll ? '줄이기' : '더 보기'}</button>` : ''}
       ${feelAdding ? '' : '<button type="button" class="dy-add-chip" data-feel-add>+ 직접</button>'}</div>
     ${feelAdding ? `<div class="dy-line"><input class="dy-in" id="dy-feel-new" type="text" maxlength="12" enterkeyhint="done" placeholder="마음 이름 (예: 허전함)" aria-label="새 마음 이름">
       <button type="button" class="dy-cp-btn strong" data-feel-ok>더하기</button></div>` : ''}
+    <label class="dy-out-q" for="dy-vent">오늘 마음에 걸린 것</label>
+    <textarea class="dy-text" id="dy-vent" rows="2" maxlength="${DIARY_MAX}" placeholder="걱정, 속상함, 지친 것 무엇이든">${esc(m.vent || '')}</textarea>
     ${heavy || m.self ? `<p class="dy-self-q">아끼는 친구에게 하듯, 나에게 한마디</p>
-      <textarea class="dy-in dy-self" id="dy-self" rows="1" maxlength="300" aria-label="나에게 한마디" placeholder="예: 오늘 많이 지쳤지. 그래도 끝까지 해낸 거 알아.">${esc(m.self || '')}</textarea>` : ''}`;
-  const s = $('dy-self');
-  if (s) growText(s);
+      <textarea class="dy-in dy-self" id="dy-self" rows="1" maxlength="300" aria-label="나에게 한마디" placeholder="예: 오늘 많이 지쳤지. 그래도 끝까지 해낸 거 알아.">${esc(m.self || '')}</textarea>` : ''}
+    <div class="dy-out-act" ${m.vent || sel.length ? '' : 'hidden'}>
+      <button type="button" class="dy-out-btn on" data-out="fold">다 털었어요 · 접기</button>
+      <button type="button" class="dy-out-btn" data-out="task" aria-expanded="${outTask}">${day} 할 일로</button></div>
+    ${outTask ? `<div class="dy-line"><input class="dy-in" id="dy-out-task" type="text" maxlength="100" enterkeyhint="done" placeholder="할 수 있는 작은 일 하나 (예: 병원에 전화)" aria-label="${day} 할 일">
+      <button type="button" class="dy-cp-btn strong" data-out="task-ok">넣기</button></div>` : ''}
+    <button type="button" class="dy-out-del" data-out="del" ${m.vent ? '' : 'hidden'}>쓴 글 지우기</button>`;
+  for (const t of el.querySelectorAll('textarea')) growText(t);
 }
 function addCustomFeel() {
   const inp = $('dy-feel-new');
@@ -259,31 +311,88 @@ function addCustomFeel() {
     const sel = arr(mindOf(k).feel);
     setMind(k, { feel: sel.includes(t) ? sel : [...sel, t] });
   }
-  renderFeel();
+  renderOut();
   renderDiaryMonth();
 }
-$('dy-feel').addEventListener('click', (e) => {
+function addOutTask() {
+  const inp = $('dy-out-task');
+  const t = inp ? inp.value.trim() : '';
+  outTask = false;
+  if (!t) { renderOut(); return; }
   const k = ui.diaryDate;
-  if (e.target.closest('[data-feel-add]')) { feelAdding = true; renderFeel(); $('dy-feel-new').focus(); return; }
+  undoable(`${k === today ? '내일' : '오늘'} 할 일에 넣었어요`, () => { dayItems(outNext(k)).push({ id: uid(), t, d: 0 }); });
+}
+$('dy-out').addEventListener('click', (e) => {
+  const k = ui.diaryDate;
+  if (e.target.closest('[data-feel-add]')) { feelAdding = true; renderOut(); $('dy-feel-new').focus(); return; }
   if (e.target.closest('[data-feel-ok]')) { addCustomFeel(); return; }
+  if (e.target.closest('[data-feel-all]')) { feelAll = !feelAll; renderOut(); return; }
+  const o = e.target.closest('[data-out]');
+  if (o) {
+    const a = o.dataset.out;
+    if (a === 'open') { outOpen = true; renderOut(); }
+    else if (a === 'fold') { outOpen = false; outTask = false; setMind(k, { ventFold: true }); renderOut(); renderDiaryMonth(); }
+    else if (a === 'task') { outTask = !outTask; renderOut(); if (outTask) $('dy-out-task').focus(); }
+    else if (a === 'task-ok') addOutTask();
+    else if (a === 'del') { outOpen = false; outTask = false; undoable('쓴 글을 지웠어요', () => setMind(k, { vent: null, ventFold: true })); }
+    return;
+  }
   const b = e.target.closest('[data-feel]');
   if (!b) return;
   const f = b.dataset.feel;
   const sel = arr(mindOf(k).feel);
   setMind(k, { feel: sel.includes(f) ? sel.filter((x) => x !== f) : [...sel, f] });
-  renderFeel();
+  renderOut();
   renderDiaryMonth();
 });
-$('dy-feel').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.target.id === 'dy-feel-new') { e.preventDefault(); addCustomFeel(); }
+$('dy-out').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  if (e.target.id === 'dy-feel-new') { e.preventDefault(); addCustomFeel(); }
+  else if (e.target.id === 'dy-out-task') { e.preventDefault(); addOutTask(); }
 });
-$('dy-feel').addEventListener('input', (e) => {
-  if (e.target.id !== 'dy-self') return;
+$('dy-out').addEventListener('input', (e) => {
+  const f = { 'dy-self': 'self', 'dy-vent': 'vent' }[e.target.id];
+  if (!f) return;
   const k = ui.diaryDate;
   const had = dayHas(k);
-  setMind(k, { self: e.target.value.trim() ? e.target.value : null }, true);
+  setMind(k, { [f]: e.target.value.trim() ? e.target.value : null }, true);
   growText(e.target);
+  const m = mindOf(k);
+  $('dy-out').querySelector('.dy-out-act').hidden = !m.vent && !arr(m.feel).length;
+  $('dy-out').querySelector('.dy-out-del').hidden = !m.vent;
   if (had !== dayHas(k)) renderDiaryMonth();
+});
+
+/* ───────── 다시 만난 기억: 한 달 전 · 1년 전 같은 날 담아 둔 것 (오늘 일기를 볼 때만) ───────── */
+const AGO = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한'];
+/* ★한 것 → 해가 지난 것 → 가까운 달 순서로 하나 */
+function memoryOf(k) {
+  const d = parse(k);
+  const first = Object.keys(state.diary).sort()[0] || k;
+  const found = [];
+  const look = (n, ago) => {
+    const t = new Date(d.getFullYear(), d.getMonth() - n, d.getDate());
+    if (t.getDate() !== d.getDate()) return; // 31일이 없는 달
+    const r = diaryOf(keyOf(t));
+    const q = r && !r.h ? keepText(r) : '';
+    if (q) found.push({ k: keyOf(t), q, s: !!r.s, ago });
+  };
+  for (let y = 1; d.getFullYear() - y >= +first.slice(0, 4); y++) look(y * 12, `${y}년 전 오늘`);
+  for (let n = 1; n < 12; n++) look(n, `${AGO[n]} 달 전 오늘`);
+  return found.find((x) => x.s) || found[0] || null;
+}
+function renderMemory() {
+  const x = ui.diaryDate === today ? memoryOf(today) : null;
+  const el = $('dy-mem');
+  el.hidden = !x;
+  el.innerHTML = x ? `<button type="button" class="dy-mem-go" data-mem="${x.k}"><small>${x.ago} · ${md(x.k)}${x.s ? ' ★' : ''}</small><span>${esc(x.q)}</span></button>
+    <button type="button" class="mo-del" data-mem-hide="${x.k}" aria-label="이 기억 그만 띄우기">✕</button>` : '';
+}
+$('dy-mem').addEventListener('click', (e) => {
+  const h = e.target.closest('[data-mem-hide]');
+  if (h) { undoable('이 기억은 이제 띄우지 않을게요', () => { const k = h.dataset.memHide; state.diary[k] = { ...state.diary[k], h: true }; }); return; }
+  const b = e.target.closest('[data-mem]');
+  if (b) { goDiary(b.dataset.mem); $('dy-scroll').scrollTop = 0; }
 });
 
 /* ───────── ④ 오늘의 질문 ───────── */
@@ -465,7 +574,7 @@ $('sh-form').addEventListener('submit', (e) => {
   closeShake();
   toast(c.i >= 0 ? '고쳤어요' : '적어 두었어요. 알아차린 것만으로 충분해요');
   renderShakes();
-  renderFeel(); // 흔들린 날엔 '나에게 한마디' 칸이 열린다
+  renderOut(); // 흔들린 날엔 '나에게 한마디' 칸이 열린다
   if (had !== dayHas(c.k)) renderDiaryMonth();
 });
 $('sh-del').addEventListener('click', () => {
@@ -493,7 +602,7 @@ function renderDiaryMonth() {
   const lead = parse(start).getDay();
   $('dy-month').innerHTML = `
     <div class="wo-head"><span class="wo-name">${parse(k).getMonth() + 1}월</span>
-      <span class="wo-target">${written.length ? `${written.length}일 썼어요${lines ? ` · 감사 ${lines}줄` : ''}${shakes ? ` · 흔들린 순간 ${shakes}번` : ''}` : '아직 쓴 날이 없어요'}</span></div>
+      <span class="wo-target">${written.length ? `${written.length}일 썼어요${lines ? ` · 담아 둔 것 ${lines}줄` : ''}${shakes ? ` · 흔들린 순간 ${shakes}번` : ''}` : '아직 쓴 날이 없어요'}</span></div>
     <div class="dy-days">${'<span></span>'.repeat(lead)}${days.map((x) => `<button type="button" class="dy-day${dayHas(x) ? ' on' : ''}${x === k ? ' sel' : ''}${x === today ? ' today' : ''}"
       data-k="${x}" ${x > today ? 'disabled' : ''} aria-label="${mdw(x)}${dayHas(x) ? ' 일기 있음' : ''}">${parse(x).getDate()}</button>`).join('')}</div>
     ${written.length ? `<details class="r-week dy-all"><summary>이번 달 일기 모아 보기</summary>
@@ -501,16 +610,18 @@ function renderDiaryMonth() {
       <button type="button" class="h-add dy-copy" id="dy-copy">이번 달 일기 복사 (피드백용)</button>` : ''}`;
 }
 
-/* 하루 일기를 [제목, 내용] 조각으로 (모아 보기 · 복사 공통) */
-function dayParts(x) {
+/* 하루 일기를 [제목, 내용] 조각으로 (모아 보기 · 복사 공통). 접어 둔 털어내기는 모아 보기에서도 접혀 있고, 복사(full)에만 글이 들어간다 */
+function dayParts(x, full = false) {
   const out = [];
   const r = diaryOf(x);
   const m = mindOf(x);
   const bul = (t) => t.split('\n').filter((l) => l.trim()).map((l) => `- ${l.trim()}`).join('\n');
-  if (r) out.push(['감사', bul(r.t)]);
-  if (ownOf(m).length) out.push(['오늘 해낸 것', ownOf(m).map((t) => `- ${t.trim()}`).join('\n')]);
   if (arr(m.feel).length) out.push(['마음', arr(m.feel).join(', ')]);
+  if (m.vent) out.push(['털어내기', full || !m.ventFold ? m.vent.trim() : '접어 두었어요']);
+  else if (m.ventFold) out.push(['털어내기', '털고 지웠어요']);
   if (m.self) out.push(['나에게', m.self.trim()]);
+  if (ownOf(m).length) out.push(['오늘 해낸 것', ownOf(m).map((t) => `- ${t.trim()}`).join('\n')]);
+  if (r) out.push([`담아 두기${r.s ? ' ★' : ''}`, bul(r.t)]);
   if (m.q && m.q.a) out.push(['질문', `${m.q.t} → ${m.q.a.trim()}`]);
   const fill = arr(m.fill);
   if (fill.length) {
@@ -531,7 +642,7 @@ function diaryMonthText(k) {
   for (let x = start; x <= end; x = addDays(x, 1)) {
     if (!dayHas(x)) continue;
     out.push('', `${ml(x)} (${WD[parse(x).getDay()]})`);
-    for (const [h, v] of dayParts(x)) out.push(v.includes('\n') || v.startsWith('- ') ? `[${h}]\n${v}` : `[${h}] ${v}`);
+    for (const [h, v] of dayParts(x, true)) out.push(v.includes('\n') || v.startsWith('- ') ? `[${h}]\n${v}` : `[${h}] ${v}`);
   }
   return out.join('\n');
 }
@@ -541,6 +652,8 @@ function goDiary(k) {
   flushSave();
   feelAdding = false;
   fillAdding = false;
+  outOpen = false;
+  outTask = false;
   ownShown = 1;
   ui.diaryDate = k;
   renderDiary();
@@ -550,7 +663,7 @@ $('dy-text').addEventListener('input', (e) => {
   const k = ui.diaryDate;
   const t = e.target.value;
   const had = dayHas(k);
-  if (t.trim()) state.diary[k] = { t, at: Date.now() };
+  if (t.trim()) state.diary[k] = { ...diaryOf(k), t, at: Date.now() };
   else delete state.diary[k];
   saveSoon();
   growText(e.target); // 쓰는 만큼 칸이 늘어난다
@@ -566,7 +679,8 @@ $('dy-month').addEventListener('click', async (e) => {
   if (e.target.closest('#dy-copy')) {
     try {
       await navigator.clipboard.writeText(diaryMonthText(ui.diaryDate));
-      toast('이번 달 일기를 복사했어요. 채팅에 붙여 넣으면 돼요');
+      const vent = wroteDays(monthStart(ui.diaryDate), monthEnd(ui.diaryDate)).some((k) => mindOf(k).vent);
+      toast(`이번 달 일기를 복사했어요${vent ? ' (털어낸 글도 들어 있어요)' : ''}. 채팅에 붙여 넣으면 돼요`);
     } catch (err) {
       toast('복사하지 못했어요');
     }
@@ -575,13 +689,14 @@ $('dy-month').addEventListener('click', async (e) => {
 
 /* ═════════ 리포트: '마음' 칸 (숫자만, 점수에는 넣지 않음) ═════════ */
 function analyzeMind(start, last) {
-  const r = { days: 0, own: 0, ownDays: 0, feel: {}, self: 0, q: 0, rest: {}, link: {}, restN: 0, linkN: 0, sh: 0, when: {}, act: {}, nb: {} };
+  const r = { days: 0, vent: 0, own: 0, ownDays: 0, feel: {}, self: 0, q: 0, rest: {}, link: {}, restN: 0, linkN: 0, sh: 0, when: {}, act: {}, nb: {} };
   const bump = (o, x) => { o[x] = (o[x] || 0) + 1; };
   for (const k in state.mind) {
     if (k < start || k > last) continue;
     const m = state.mind[k];
     if (!mindHas(m)) continue;
     r.days++;
+    if (m.vent || m.ventFold) r.vent++;
     const own = ownOf(m).length;
     if (own) { r.own += own; r.ownDays++; }
     for (const f of arr(m.feel)) bump(r.feel, f);
@@ -604,6 +719,7 @@ const topText = (o, label = (x) => x, n = 5) => Object.entries(o).sort((a, b) =>
 function mindSection(mi, yearly) {
   if (!mi.days) return ['', []];
   const tiles = [];
+  if (mi.vent) tiles.push(['털어낸 날', `${mi.vent}<small>일</small>`, '']);
   if (mi.sh) tiles.push(['흔들린 순간', `${mi.sh}<small>번</small>`, mi.act.pass ? `<small>그냥 느끼고 지나감 ${mi.act.pass}</small>` : '']);
   if (mi.restN + mi.linkN) tiles.push(['나를 채우는 시간', `${mi.restN + mi.linkN}<small>번</small>`, `<small>회복 ${mi.restN} · 연결 ${mi.linkN}</small>`]);
   if (mi.q) tiles.push(['오늘의 질문', `${mi.q}<small>번 답함</small>`, '']);

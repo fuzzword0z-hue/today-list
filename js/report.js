@@ -137,9 +137,9 @@ function analyze(id) {
   // 오늘 한 것: 항목마다 한 날 수 (지운 항목도 그 기간에 한 날이 있으면 보여 준다)
   m.did = state.didItems.map((x) => ({ ...x, days: didDays(x.id, from, last) })).filter((x) => x.days);
   m.hl = analyzeHealth(start, end);
-  // 일기: 쓴 날 · 줄 수 (글은 '기억에 남는 순간'에 몇 문장만 — js/recap.js)
+  // 일기: 쓴 날 · 줄 수 (글은 담아 둔 것에서만 '기억에 남는 순간'에 몇 문장 — js/recap.js)
   m.dy = { days: 0, lines: 0 };
-  for (const k in state.diary) if (k >= start && k <= last) { m.dy.days++; m.dy.lines += diaryLines(state.diary[k].t); }
+  for (const k of wroteDays(start, last)) { m.dy.days++; m.dy.lines += diaryOf(k) ? diaryLines(diaryOf(k).t) : 0; }
   m.mind = analyzeMind(start, last);
   m.tg = togetherOf(start, last); // 만남 · 여행 · 일정 (js/recap.js)
   return m;
@@ -241,7 +241,7 @@ function renderReport(id) {
   }
   for (const c of m.care) done.push([c.ev.title, `${c.given}<small>번</small>`, c.skipped.length ? `<small>못 함 ${c.skipped.length}번</small>` : '']);
   if (m.visits.length) done.push(['진료', `${m.visits.filter((v) => v.done).length}<small>번</small>`, '']);
-  if (m.dy.days) done.push(['일기 쓴 날', `${m.dy.days}<small>일</small>`, m.dy.lines ? `<small>감사 ${m.dy.lines}줄</small>` : '']);
+  if (m.dy.days) done.push(['일기 쓴 날', `${m.dy.days}<small>일</small>`, m.dy.lines ? `<small>담아 둔 것 ${m.dy.lines}줄</small>` : '']);
   if (m.mind.own) done.push(['해낸 것', `${m.mind.own}<small>줄</small>`, `<small>${m.mind.ownDays}일</small>`]);
 
   // 고양이

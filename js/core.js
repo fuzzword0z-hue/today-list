@@ -22,8 +22,8 @@
  *   offDays: [요일]   매주 쉬는 요일 (0 = 일요일, 처음엔 [1] 월요일)
  *   weights, labs                     내 체중 · 진료 검사 수치 (js/health.js)
  *   health, hgoal, hstart             없앤 '안 지킨 것' 체크와 주 목표 (백업에 그대로 남긴다)
- *   diary: { 'YYYY-MM-DD': { t, at } }   감사일기 (js/diary.js)
- *   mind, compass, compassHide, feelCustom, fillCustom  일기 탭의 나머지: 오늘 해낸 것 · 마음 이름 · 질문 · 나를 채우는 시간 ·
+ *   diary: { 'YYYY-MM-DD': { t, at } }   담아 두기 · 예전 감사일기, s: ★ 오래 기억하기, h: 다시 띄우지 않기 (js/diary.js)
+ *   mind, compass, compassHide, feelCustom, fillCustom  일기 탭의 나머지: 털어내기(vent · ventFold) · 오늘 해낸 것 · 마음 이름 · 질문 · 나를 채우는 시간 ·
  *                                     흔들린 순간, 나침반 문장 (js/diary.js)
  *   sns, money                        없앤 '나를 지키는 환경' 칸 (백업에 그대로 남긴다)
  *   budget: { items, cats, inst, months }   급여일에 적는 가계부 · 비상금에서 꺼낸 돈 · 모아 둔 돈 (통계 탭 → 가계부, js/budget.js)
@@ -178,6 +178,12 @@ function normalize(s) {
     if (!m || typeof m !== 'object' || !Array.isArray(m.alone)) continue;
     m.fill = [...new Set([...(Array.isArray(m.fill) ? m.fill : []), ...m.alone.map((a) => ALONE_TO_FILL[a] || a)])];
     delete m.alone;
+  }
+  for (const d in s.mind) {
+    const m = s.mind[d];
+    if (!obj(m)) continue;
+    if (m.vent !== undefined && typeof m.vent !== 'string') delete m.vent;
+    if (m.ventFold !== undefined && m.ventFold !== true) delete m.ventFold;
   }
   s.compass = Array.isArray(s.compass) ? s.compass.filter((t) => typeof t === 'string' && t.trim()).slice(0, 5) : COMPASS_DEFAULT.slice();
   s.compassHide = !!s.compassHide;
@@ -390,7 +396,7 @@ const ui = {
   editing: null,        // 수정 중인 할 일 id
   calMonth: monthStart(today), // 캘린더에서 보고 있는 달
   calSel: today,        // 캘린더에서 선택한 날
-  diaryDate: today,     // 감사일기에서 보고 있는 날
+  diaryDate: today,     // 일기에서 보고 있는 날
   statsTab: 'rec',      // 통계 위 세 칸: rec(기록) | money(가계부) | report(리포트 모음)
   budgetMonth: null,    // 가계부에서 보고 있는 달 'YYYY-MM' (급여일이 있는 달)
 };
@@ -438,6 +444,7 @@ function renderView() {
   const app = $('app');
   if (app.dataset.view !== r.view) hideToast();
   app.dataset.view = r.view;
+  if (r.view !== 'diary') outOpen = false; // 펼쳐 본 털어내기는 일기를 떠나면 다시 접는다
   for (const v of VIEWS) $(`view-${v}`).hidden = v !== r.view;
   for (const b of $('tabs').children) {
     // 리포트는 통계 탭, 진료 전 요약은 캘린더 탭에 속한다

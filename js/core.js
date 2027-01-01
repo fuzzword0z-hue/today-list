@@ -27,6 +27,7 @@
  *                                     흔들린 순간, 나침반 문장 (js/diary.js)
  *   sns, money                        없앤 '나를 지키는 환경' 칸 (백업에 그대로 남긴다)
  *   budget: { items, cats, inst, months }   급여일에 적는 가계부 · 비상금에서 꺼낸 돈 · 모아 둔 돈 (통계 탭 → 가계부, js/budget.js)
+ *   rnote: { 'YYYY-MM' | 'YYYY': { t, hide, doc } }   리포트에 내가 남기는 말 · 뺀 순간 · 채팅에서 받은 리포트 (js/recap.js)
  * 케어 일정에는 ck('dose' 투약·처치 | 'vet' 병원)와 skip { 'YYYY-MM-DD': ms } (못 함·안 감)이 더 붙는다.
  * }
  */
@@ -218,6 +219,15 @@ function normalize(s) {
     if (m.got !== undefined) { if (Array.isArray(m.got)) m.got = m.got.filter((x) => typeof x === 'string'); else delete m.got; }
     if (m.memo !== undefined && typeof m.memo !== 'string') delete m.memo;
   }
+  // 리포트마다 내가 남기는 말 · 뺀 순간 · 채팅에서 받은 리포트 (7-35, js/recap.js)
+  s.rnote = obj(s.rnote) ? s.rnote : {};
+  for (const id in s.rnote) {
+    const n = s.rnote[id];
+    if (!/^\d{4}(-\d{2})?$/.test(id) || !obj(n)) { delete s.rnote[id]; continue; }
+    if (n.t !== undefined && typeof n.t !== 'string') delete n.t;
+    if (n.hide !== undefined) { if (Array.isArray(n.hide)) n.hide = n.hide.filter((x) => typeof x === 'string'); else delete n.hide; }
+    if (n.doc !== undefined && !(obj(n.doc) && typeof n.doc.t === 'string' && typeof n.doc.n === 'string')) delete n.doc;
+  }
   if (s.dismissed === undefined) s.dismissed = null;
   return s;
 }
@@ -381,7 +391,7 @@ const ui = {
   calMonth: monthStart(today), // 캘린더에서 보고 있는 달
   calSel: today,        // 캘린더에서 선택한 날
   diaryDate: today,     // 감사일기에서 보고 있는 날
-  statsTab: 'rec',      // 통계 위 두 칸: rec(기록) | money(가계부)
+  statsTab: 'rec',      // 통계 위 세 칸: rec(기록) | money(가계부) | report(리포트 모음)
   budgetMonth: null,    // 가계부에서 보고 있는 달 'YYYY-MM' (급여일이 있는 달)
 };
 

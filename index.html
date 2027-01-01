@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=40">
+  <link rel="stylesheet" href="style.css?v=41">
   <title>오늘</title>
 </head>
 <body>
@@ -110,6 +110,7 @@
         <div class="seg seg2" role="tablist" id="stats-tabs" aria-label="통계 보기">
           <button role="tab" data-stab="rec">기록</button>
           <button role="tab" data-stab="money">가계부</button>
+          <button role="tab" data-stab="report">리포트<i class="badge" id="rlist-badge" hidden></i></button>
         </div>
         <div class="seg" role="tablist" id="seg">
           <button role="tab" data-mode="week">주</button>
@@ -143,6 +144,7 @@
         </div>
 
         <section class="budget" id="budget" hidden></section>
+        <section class="rlist" id="rlist" hidden></section>
 
         <section class="backup" id="backup">
           <h2 class="sub-head">백업</h2>
@@ -373,20 +375,21 @@
     </div>
   </div>
 
-  <script src="js/core.js?v=40"></script>
-  <script src="js/events.js?v=40"></script>
-  <script src="js/today.js?v=40"></script>
-  <script src="js/calendar.js?v=40"></script>
-  <script src="js/stats.js?v=40"></script>
-  <script src="js/report.js?v=40"></script>
-  <script src="js/care.js?v=40"></script>
-  <script src="js/health.js?v=40"></script>
-  <script src="js/did.js?v=40"></script>
-  <script src="js/med.js?v=40"></script>
-  <script src="js/budget.js?v=40"></script>
-  <script src="js/quote.js?v=40"></script>
-  <script src="js/diary.js?v=40"></script>
-  <script src="js/backup.js?v=40"></script>
-  <script src="js/main.js?v=40"></script>
+  <script src="js/core.js?v=41"></script>
+  <script src="js/events.js?v=41"></script>
+  <script src="js/today.js?v=41"></script>
+  <script src="js/calendar.js?v=41"></script>
+  <script src="js/stats.js?v=41"></script>
+  <script src="js/report.js?v=41"></script>
+  <script src="js/care.js?v=41"></script>
+  <script src="js/health.js?v=41"></script>
+  <script src="js/did.js?v=41"></script>
+  <script src="js/med.js?v=41"></script>
+  <script src="js/budget.js?v=41"></script>
+  <script src="js/quote.js?v=41"></script>
+  <script src="js/recap.js?v=41"></script>
+  <script src="js/diary.js?v=41"></script>
+  <script src="js/backup.js?v=41"></script>
+  <script src="js/main.js?v=41"></script>
 </body>
 </html>

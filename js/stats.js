@@ -58,13 +58,17 @@ function summarize(start, end) {
 }
 
 function renderStats() {
-  // 위 두 칸: [기록] 캘린더 · 일기 통계 / [가계부] 급여일에 적는 표 (js/budget.js). 백업은 둘 다 맨 아래에
-  const money = ui.statsTab === 'money';
-  for (const b of $('stats-tabs').children) b.setAttribute('aria-selected', String(b.dataset.stab === (money ? 'money' : 'rec')));
-  $('seg').hidden = money;
-  $('stats-rec').hidden = money;
-  $('budget').hidden = !money;
-  if (money) { renderBudget(); renderBackup(); return; }
+  // 위 세 칸: [기록] 캘린더 · 일기 통계 / [가계부] 급여일에 적는 표 (js/budget.js) / [리포트] 월간 · 연간 모음 (js/recap.js).
+  // 백업은 모두 맨 아래에
+  const tab = ui.statsTab;
+  for (const b of $('stats-tabs').children) b.setAttribute('aria-selected', String(b.dataset.stab === tab));
+  $('rlist-badge').hidden = dueReports().length === 0;
+  $('seg').hidden = tab !== 'rec';
+  $('stats-rec').hidden = tab !== 'rec';
+  $('budget').hidden = tab !== 'money';
+  $('rlist').hidden = tab !== 'report';
+  if (tab === 'money') { renderBudget(); renderBackup(); return; }
+  if (tab === 'report') { renderReportList(); renderBackup(); return; }
   for (const b of $('seg').children) b.setAttribute('aria-selected', String(b.dataset.mode === ui.mode));
 
   const { start, end } = range();

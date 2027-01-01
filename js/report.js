@@ -137,10 +137,11 @@ function analyze(id) {
   // 오늘 한 것: 항목마다 한 날 수 (지운 항목도 그 기간에 한 날이 있으면 보여 준다)
   m.did = state.didItems.map((x) => ({ ...x, days: didDays(x.id, from, last) })).filter((x) => x.days);
   m.hl = analyzeHealth(start, end);
-  // 일기: 쓴 날 · 줄 수 (내용은 리포트에 넣지 않는다 — 피드백은 채팅에서)
+  // 일기: 쓴 날 · 줄 수 (글은 '기억에 남는 순간'에 몇 문장만 — js/recap.js)
   m.dy = { days: 0, lines: 0 };
   for (const k in state.diary) if (k >= start && k <= last) { m.dy.days++; m.dy.lines += diaryLines(state.diary[k].t); }
   m.mind = analyzeMind(start, last);
+  m.tg = togetherOf(start, last); // 만남 · 여행 · 일정 (js/recap.js)
   return m;
 }
 
@@ -161,6 +162,8 @@ function feedback(m) {
   if (visited.length) good.push(`${[...new Set(visited.map((v) => v.ev.title))].join(', ')} ${visited.length}번을 잘 다녀왔어요.`);
   const did = m.did.filter((x) => x.days);
   if (did.length) good.push(`${did.map((x) => `${x.label}한 날 ${x.days}일`).join(' · ')} — 짬짬이 한 것도 다 셌어요.`);
+  const tg = [m.tg.meet.length ? `약속 · 모임 ${m.tg.meet.length}번` : '', m.tg.tripDays ? `여행 ${m.tg.tripDays}일` : ''].filter(Boolean);
+  if (tg.length) good.push(`${tg.join(', ')} — 사람들과 함께한 시간을 만들었어요.`);
   if (m.dy.days) good.push(`일기를 ${m.dy.days}일 썼어요.`);
   if (m.mind.own) good.push(`내 기준으로 해낸 것을 ${m.mind.own}줄 적었어요.`);
   good.push(...healthGood(m.hl));
@@ -177,7 +180,7 @@ function feedback(m) {
   for (const [t, n] of deferred.slice(0, 1)) light.push(`'${t}'를 ${n}번 미뤘어요. 더 작게 쪼개 보세요 (5분만, 하나만).`);
   if (!did.length && m.last >= addDays(m.from, 6)) light.push("짬짬이 한 게 있다면 오늘 화면의 '오늘 한 것'을 한 번만 눌러 보세요. 5분도 했어요예요.");
   if (!light.length) light.push('지금처럼, 해낸 것만 세어 가요.');
-  return { good: good.slice(0, 6), light: light.slice(0, 2), W };
+  return { good: good.slice(0, 7), light: light.slice(0, 2), W };
 }
 
 /* 긍정적인 평가 (응원) */
@@ -203,7 +206,7 @@ function cheer(m, W) {
 }
 
 /* ───────── 화면 ───────── */
-let lastReportText = '';
+let lastReport = null; // 복사할 리포트 { text(), private: 들어 있는 사적인 것 }
 
 function renderReport(id) {
   if (id === 'care') { renderCareSummary(); return; }
@@ -215,11 +218,14 @@ function renderReport(id) {
 
   const [hlSec, hlLines] = healthSection(m.hl, m.yearly);
   const [mdSec, mdLines] = mindSection(m.mind, m.yearly);
-  if (m.last < m.start || (!m.total && !m.careSched && !m.cond.days && !m.did.some((x) => x.days) && !hlSec && !m.dy.days && !mdSec)) {
+  const [tgSec, tgLines] = togetherSection(m.tg);
+  const [bdSec, bdLines] = budgetSection(id, m.yearly);
+  if (m.last < m.start || (!m.total && !m.careSched && !m.cond.days && !m.did.some((x) => x.days) && !hlSec && !m.dy.days && !mdSec && !tgSec && !bdSec && !state.rnote[id])) {
     el.innerHTML = `<p class="r-period">${fmtRange}</p><div class="r-empty">아직 모인 기록이 없어요.<br>할 일 · 오늘 한 것 · 케어 기록이 쌓이면 여기에 정리돼요.</div>`;
-    lastReportText = '';
+    lastReport = null;
     return;
   }
+  const [moSec, moLines] = momentsSection(id, m, m.tg);
   const f = feedback(m);
   const cheerText = cheer(m, f.W);
   const tileHtml = (list) => `<div class="r-tiles">${list.map(([l, v, d]) => `<div class="r-tile"><span class="r-tl">${esc(l)}</span><span class="r-tv">${v}</span>${d}</div>`).join('')}</div>`;
@@ -296,21 +302,31 @@ function renderReport(id) {
   el.innerHTML = `
     <p class="r-period">${fmtRange}</p>
     ${done.length || doneList ? `<section class="r-sec r-done"><h2>${title}</h2>${done.length ? tileHtml(done) : ''}${monthsChart}${doneList}</section>` : ''}
+    ${moSec}
+    ${tgSec}
     ${cat.length ? `<section class="r-sec"><h2>고양이</h2>${tileHtml(cat)}</section>` : ''}
     ${hlSec}
     ${mdSec}
+    ${bdSec}
     <section class="r-sec good"><h2>잘하고 있는 점</h2><ul>${li(f.good)}</ul></section>
     <section class="r-sec cheer"><h2>긍정적인 평가</h2><p>${esc(cheerText)}</p></section>
     <section class="r-sec improve"><h2>${f.W.next}에 가볍게 해 볼 것</h2><ul>${li(f.light)}</ul></section>
     ${ahead}
+    ${docSection(id)}
     <p class="r-note">이 리포트는 이 휴대폰 안의 기록만으로 계산했어요. 어디에도 전송되지 않아요.</p>`;
+  growText($('r-note-in'));
 
-  lastReportText = [
+  // 내가 남기는 말은 복사할 때의 글을 넣는다 (적는 동안에는 다시 그리지 않으므로)
+  const text = () => [
     `[${reportName(id)}] ${fmtRange}`,
     ...(done.length ? ['', title, ...tileLines(done)] : []),
+    ...(moLines.length ? ['', '기억에 남는 순간', ...moLines] : []),
+    ...(rnoteOf(id).t ? ['', '내가 남기는 말', rnoteOf(id).t.trim()] : []),
+    ...(tgLines.length ? ['', '만남 · 여행 · 일정', ...tgLines] : []),
     ...(cat.length ? ['', '고양이', ...tileLines(cat)] : []),
     ...(hlLines.length ? ['', '건강', ...hlLines] : []),
     ...(mdLines.length ? ['', '마음', ...mdLines] : []),
+    ...(bdLines.length ? ['', '가계부', ...bdLines] : []),
     '',
     '잘하고 있는 점', ...f.good.map((t) => `- ${t}`),
     '',
@@ -318,13 +334,14 @@ function renderReport(id) {
     '',
     `${f.W.next}에 가볍게 해 볼 것`, ...f.light.map((t) => `- ${t}`),
   ].join('\n');
+  lastReport = { text, private: [moLines.length ? '일기 글' : '', bdLines.length ? '가계부 금액' : ''].filter(Boolean).join('과 ') };
 }
 
 $('report-copy').addEventListener('click', async () => {
-  if (!lastReportText) { toast('복사할 내용이 없어요'); return; }
+  if (!lastReport) { toast('복사할 내용이 없어요'); return; }
   try {
-    await navigator.clipboard.writeText(lastReportText);
-    toast('리포트를 텍스트로 복사했어요');
+    await navigator.clipboard.writeText(lastReport.text());
+    toast(`리포트를 복사했어요${lastReport.private ? ` (${lastReport.private}도 들어 있어요)` : ''}`);
   } catch (e) {
     toast('복사하지 못했어요');
   }

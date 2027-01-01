@@ -503,11 +503,11 @@ function renderCareSummary() {
   if (s.notes.length) sec.push(['메모', s.notes.map((x) => `${ml(x.k)} ${x.n}`)]);
 
   for (const [h, items] of sec) { lines.push('', h, ...items.map((t) => `- ${t}`)); }
-  lastReportText = lines.join('\n');
+  lastReport = { text: () => lines.join('\n'), private: '' };
 
   if (!sec.length) {
     el.innerHTML = `<p class="r-period">${esc(head)}</p><div class="r-empty">아직 요약할 기록이 없어요.<br>오늘 화면의 '고양이 컨디션'과 투약 체크가 쌓이면 여기에 정리돼요.</div>`;
-    lastReportText = '';
+    lastReport = null;
     return;
   }
 

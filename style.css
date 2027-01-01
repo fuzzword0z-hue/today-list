@@ -261,7 +261,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .wcol { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0; border-radius: var(--r-m); }
 .wcol.sel { background: var(--track); }
-.wval { height: 16px; font-size: var(--fs-s); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wval { height: 18px; margin-bottom: 4px; text-align: center; font-size: var(--fs-s); line-height: 18px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .wbar {
   position: relative;
   width: 22px;
@@ -270,10 +270,7 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
   flex-direction: column-reverse;
   border-bottom: 1px solid var(--line);
 }
-.wdone, .wrest { width: 100%; border-radius: 4px 4px 0 0; }
-.wdone { background: var(--accent); }
-.wrest { background: var(--track); margin-bottom: 2px; }
-.wcol.future .wdone, .wcol.future .wrest { opacity: .5; }
+.wdone { width: 100%; border-radius: 4px 4px 0 0; background: var(--accent); }
 .wlab { font-size: var(--fs-s); line-height: 1.3; color: var(--text-2); text-align: center; }
 .wcol.today .wlab { color: var(--accent); font-weight: 700; }
 
@@ -294,7 +291,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .cell.future { opacity: .45; }
 .cell.today { box-shadow: inset 0 0 0 2px var(--text); }
 .cell.sel { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 2px var(--surface); }
-.lvz { box-shadow: inset 0 0 0 1.5px var(--text-3); }
 .lv1, .ycell.lv1 { background: var(--lv1); color: var(--lv-ink-1); }
 .lv2, .ycell.lv2 { background: var(--lv2); color: var(--lv-ink-2); }
 .lv3, .ycell.lv3 { background: var(--lv3); color: var(--lv-ink-3); }
@@ -310,7 +306,6 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .ycell { aspect-ratio: 1; border-radius: 2px; background: var(--track); min-width: 0; }
 .ycell.none { background: none; pointer-events: none; }
 .ycell.future { opacity: .45; }
-.ycell.lvz { box-shadow: inset 0 0 0 1px var(--text-3); }
 .ycell.sel { box-shadow: 0 0 0 1.5px var(--text); }
 .ysum { width: 30px; flex: none; text-align: right; font-size: var(--fs-xs); color: var(--text-2); font-variant-numeric: tabular-nums; }
 

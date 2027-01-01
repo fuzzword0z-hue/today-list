@@ -4,7 +4,7 @@
  * 통계 → [리포트]: 해마다 연간 리포트 한 줄 + 그 해 월간 리포트를 모아 본다 (기록이 있는 달만, 최근 것부터).
  * 리포트에 더한 칸 (js/report.js가 부른다):
  *   기억에 남는 순간 — 일기 · 해낸 것 · 끝낸 일에서 고른 문장 (월간 3개, 연간 6개). ✕로 빼면 다음 후보가 나온다 + 내가 남기는 말
- *   만남 · 여행 · 일정 — 캘린더의 사적 · 공적 일정 (여행 / 만남 · 약속 / 경조사 / 시험 · 공적인 일)
+ *   만남 · 여행 · 일정 — 캘린더의 사적 · 공적 · 케어 일정 모두 (여행 / 만남 · 약속 / 경조사 / 시험 · 공적인 일 / 케어)
  *   가계부 — 그 달 급여일 표와 모아 둔 돈. 좋다 · 나쁘다 없이 숫자만
  *   채팅에서 받은 리포트 — .md 파일을 그 달 리포트에 붙여 함께 보관한다
  * state.rnote = { 'YYYY-MM' | 'YYYY': { t?: 내가 남기는 말, hide?: [뺀 순간], doc?: { n: 파일 이름, t: 글 } } }
@@ -22,12 +22,24 @@ function rnoteSet(id, f, v) {
 const TRIP_RE = /여행|휴가|캠핑|호캉스/;
 const RITE_RE = /장례|조문|발인|추모|기일|결혼식|돌잔치/;
 const MEET_TASK_RE = /모임|만남|만나기|본가/; // 할 일로 적은 만남 (그 날 사적 일정이 없을 때만)
-const TG_KINDS = [['trip', '여행'], ['meet', '만남 · 약속'], ['rite', '경조사'], ['work', '시험 · 공적인 일']];
+const TG_KINDS = [['trip', '여행'], ['meet', '만남 · 약속'], ['rite', '경조사'], ['work', '시험 · 공적인 일'], ['care', '케어']];
 const TG_MAX = 12;
 
-/* start–last 사이 일정: { trip, meet, rite, work: [{ k, end?, title, memo?, n? }], tripDays } (여러 날 일정은 걸치기만 해도) */
+/* 케어 일정: 진료는 날마다 한 줄 ('안 감'은 빼고), 반복 투약은 챙긴 횟수로 한 줄 (해낸 것 칸과 같은 수), 한 번짜리 투약은 챙긴 것만 */
+function careOf(start, last) {
+  const out = vetDays(start, last).filter((d) => !isSkipped(d.ev, d.k)).map((d) => ({ k: d.k, title: d.ev.title, memo: d.ev.memo }));
+  for (const ev of state.events) {
+    if (!isDose(ev) || ev.of) continue;
+    if (!ev.rep) { if (ev.date >= start && ev.date <= last && isDone(ev, ev.date)) out.push({ k: ev.date, title: ev.title, memo: ev.memo }); continue; }
+    const given = seriesDays(ev, start, last).filter((d) => isDone(d.ev, d.k));
+    if (given.length) out.push({ k: given[0].k, title: ev.title, n: given.length });
+  }
+  return out;
+}
+
+/* start–last 사이 일정: { trip, meet, rite, work, care: [{ k, end?, title, memo?, n? }], tripDays } (여러 날 일정은 걸치기만 해도) */
 function togetherOf(start, last) {
-  const out = { trip: [], meet: [], rite: [], work: [], tripDays: 0 };
+  const out = { trip: [], meet: [], rite: [], work: [], care: careOf(start, last), tripDays: 0 };
   const lifeDays = new Set();
   for (const ev of state.events) {
     if (ev.cat === 'care') continue;
@@ -57,7 +69,7 @@ function togetherOf(start, last) {
 function togetherSection(tg) {
   const groups = TG_KINDS.filter(([g]) => tg[g].length);
   if (!groups.length) return ['', []];
-  const when = (x) => `${ml(x.k)}${x.end ? `–${ml(x.end)}` : ''}`;
+  const when = (x) => `${ml(x.k)}${x.end ? `–${ml(x.end)}` : x.n > 1 ? '부터' : ''}`;
   const extra = (x) => (x.end ? `${diffDays(x.end, x.k) + 1}일` : x.n > 1 ? `${x.n}번` : x.memo || '');
   const html = groups.map(([g, name]) => `<h3 class="r-sub">${name}</h3><ul class="tg-list">${tg[g].slice(0, TG_MAX)
     .map((x) => `<li class="tg-${g}"><button type="button" data-tg="${x.k}"><span class="tg-k">${when(x)}</span><span class="tg-t">${esc(x.title)}${extra(x) ? `<small>${esc(extra(x))}</small>` : ''}</span></button></li>`).join('')}</ul>
@@ -288,7 +300,9 @@ function reportBrief(id) {
   for (const k in state.days) if (inR(k)) done += state.days[k].filter((t) => t.d).length;
   for (const k in state.diary) if (inR(k)) dy++;
   const tg = togetherOf(start, last);
-  return [done ? `끝낸 일 ${done}` : '', dy ? `일기 ${dy}` : '', tg.meet.length ? `만남 ${tg.meet.length}` : '', tg.tripDays ? `여행 ${tg.tripDays}일` : ''].filter(Boolean).join(' · ');
+  const visits = vetDays(start, last).filter((d) => isDone(d.ev, d.k)).length; // 리포트의 '진료' 칸과 같은 수
+  return [done ? `끝낸 일 ${done}` : '', dy ? `일기 ${dy}` : '', tg.meet.length ? `만남 ${tg.meet.length}` : '', tg.tripDays ? `여행 ${tg.tripDays}일` : '',
+    visits ? `진료 ${visits}` : ''].filter(Boolean).join(' · ');
 }
 
 function renderReportList() {

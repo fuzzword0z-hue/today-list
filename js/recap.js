@@ -109,14 +109,25 @@ function bestQuote(text) {
   return best;
 }
 
-/* start–last의 후보 (하루에 하나): [{ k, key, t, from, s }] 점수 높은 순 */
+/* 담아 둔 글에서 보여 줄 문장: ★한 날은 짧으면 통째로, 낱말로 못 고르면 앞부분. 슬픈 일은 ★하지 않았으면 빈 글 (다시 만난 기억도 함께 쓴다) */
+function keepText(r) {
+  const all = r.t.split('\n').map((l) => l.replace(/^\s*(\d+[).]|[-•])\s*/, '').trim()).filter(Boolean).join(' ');
+  if (r.s && all.length <= MO_LEN * 1.5) return all;
+  const q = bestQuote(r.t);
+  if (q.s) return q.t;
+  if (!r.s && MO_SAD.test(all)) return '';
+  return all.length <= MO_LEN ? all : `${all.slice(0, MO_LEN).trim()}…`;
+}
+
+/* start–last의 후보 (하루에 하나): [{ k, key, t, from, s, star }] 점수 높은 순, ★한 날이 먼저. 털어내기 글은 후보에 넣지 않는다 */
 function momentsOf(start, last, tg) {
   const evDays = new Set([...tg.trip, ...tg.meet, ...tg.work].map((x) => x.k));
   const by = {};
-  const put = (k, t, from, s) => { if (s > 0 && (!by[k] || s > by[k].s)) by[k] = { k, key: `${k}:${from}`, t, from, s }; };
+  const put = (k, t, from, s, star = false) => { if (s > 0 && (!by[k] || s > by[k].s)) by[k] = { k, key: `${k}:${from}`, t, from, s, star }; };
   const inR = (k) => k >= start && k <= last;
   for (const k in state.diary) {
     if (!inR(k) || !state.diary[k].t) continue;
+    if (state.diary[k].s) { put(k, keepText(state.diary[k]), '일기', 1000, true); continue; }
     const q = bestQuote(state.diary[k].t);
     if (!q.s) continue;
     put(k, q.t, '일기', q.s + arr(mindOf(k).feel).reduce((a, f) => a + (MO_FEEL[f] || 0), 0) + (evDays.has(k) ? 2 : 0));
@@ -126,19 +137,21 @@ function momentsOf(start, last, tg) {
   return Object.values(by).sort((a, b) => b.s - a.s || b.k.localeCompare(a.k));
 }
 
-/* 보여 줄 순간: 뺀 것을 빼고 월간 3개 · 연간 6개 (연간은 한 달에 두 개까지), 날짜순 */
+/* 보여 줄 순간: 뺀 것을 빼고 월간 3개 · 연간 6개 (연간은 한 달에 두 개까지), 날짜순. ★한 기억이 많으면 그 두 배까지 늘린다 */
 function pickMoments(id, list, yearly) {
   const hide = arr(rnoteOf(id).hide);
   const per = {};
   const out = [];
-  for (const x of list) {
-    if (out.length >= (yearly ? 6 : 3)) break;
-    if (hide.includes(x.key)) continue;
+  const base = yearly ? 6 : 3;
+  const can = list.filter((x) => !hide.includes(x.key));
+  for (const x of can) {
+    if (out.length >= base) break;
     const ym = x.k.slice(0, 7);
     if (yearly && (per[ym] || 0) >= 2) continue;
     per[ym] = (per[ym] || 0) + 1;
     out.push(x);
   }
+  for (const x of can) if (x.star && !out.includes(x) && out.length < base * 2) out.push(x);
   return out.sort((a, b) => a.k.localeCompare(b.k));
 }
 
@@ -149,7 +162,7 @@ function momentsSection(id, m, tg) {
   // 연간에는 달마다 남긴 말도 모은다
   const monthly = m.yearly ? Object.keys(state.rnote).filter((x) => x.startsWith(`${id}-`) && state.rnote[x].t).sort() : [];
   const html = `<section class="r-sec r-mo"><h2>기억에 남는 순간</h2>
-    ${picks.length ? `<ul class="mo-list">${picks.map((x) => `<li><button type="button" class="mo-go" data-mo="${x.k}"><span class="mo-t">${esc(x.t)}</span><small>${md(x.k)} · ${x.from}</small></button>
+    ${picks.length ? `<ul class="mo-list">${picks.map((x) => `<li><button type="button" class="mo-go" data-mo="${x.k}"><span class="mo-t">${esc(x.t)}</span><small>${md(x.k)} · ${x.star ? '★ ' : ''}${x.from}</small></button>
       <button type="button" class="mo-del" data-mohide="${x.key}" aria-label="${md(x.k)} 순간 빼기">✕</button></li>`).join('')}</ul>
       <p class="r-tip">일기와 기록에서 골랐어요. 누르면 그 날로, ✕를 누르면 다른 순간으로 바뀌어요.</p>` : ''}
     ${monthly.length ? `<h3 class="r-sub">달마다 남긴 말</h3><ul class="r-dist">${monthly.map((x) => `<li><b>${+x.slice(5)}월</b> ${esc(state.rnote[x].t)}</li>`).join('')}</ul>` : ''}
@@ -296,9 +309,9 @@ function reportBrief(id) {
   const { start, end } = reportRange(id);
   const last = end < today ? end : addDays(today, -1);
   const inR = (k) => k >= start && k <= last;
-  let done = 0, dy = 0;
+  let done = 0;
+  const dy = wroteDays(start, last).length;
   for (const k in state.days) if (inR(k)) done += state.days[k].filter((t) => t.d).length;
-  for (const k in state.diary) if (inR(k)) dy++;
   const tg = togetherOf(start, last);
   const visits = vetDays(start, last).filter((d) => isDone(d.ev, d.k)).length; // 리포트의 '진료' 칸과 같은 수
   return [done ? `끝낸 일 ${done}` : '', dy ? `일기 ${dy}` : '', tg.meet.length ? `만남 ${tg.meet.length}` : '', tg.tripDays ? `여행 ${tg.tripDays}일` : '',

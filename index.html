@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=41">
+  <link rel="stylesheet" href="style.css?v=42">
   <title>오늘</title>
 </head>
 <body>
@@ -194,14 +194,16 @@
       </header>
       <main class="scroll" id="dy-scroll">
         <section class="dy-compass" id="dy-compass" aria-label="나침반"></section>
+        <section class="dy-mem" id="dy-mem" aria-label="다시 만난 기억" hidden></section>
+        <section class="wo-card dy-sec" id="dy-out"></section>
         <section class="wo-card dy-sec" id="dy-own"></section>
-        <section class="wo-card dy-card">
-          <div class="wo-head"><span class="wo-name">감사한 일</span><span class="wo-target">한 줄에 하나씩, 작은 것도 좋아요</span>
+        <section class="wo-card dy-sec dy-card">
+          <div class="wo-head"><span class="wo-name">담아 두기</span><span class="wo-target">감사한 일, 좋았던 순간</span>
             <span class="wo-amt dy-count" id="dy-count"></span></div>
-          <textarea class="dy-text" id="dy-text" rows="6" maxlength="2000" aria-label="감사일기"></textarea>
+          <textarea class="dy-text" id="dy-text" rows="2" maxlength="2000" aria-label="담아 두기"></textarea>
+          <button type="button" class="dy-star" id="dy-star" aria-pressed="false" hidden></button>
           <p class="dy-status" id="dy-status"></p>
         </section>
-        <section class="wo-card dy-sec" id="dy-feel"></section>
         <details class="dy-more" id="dy-more">
           <summary>더 쓰고 싶을 때 <small>오늘의 질문 · 나를 채우는 시간 · 흔들린 순간</small></summary>
           <section class="wo-card dy-sec" id="dy-q"></section>
@@ -375,21 +377,21 @@
     </div>
   </div>
 
-  <script src="js/core.js?v=41"></script>
-  <script src="js/events.js?v=41"></script>
-  <script src="js/today.js?v=41"></script>
-  <script src="js/calendar.js?v=41"></script>
-  <script src="js/stats.js?v=41"></script>
-  <script src="js/report.js?v=41"></script>
-  <script src="js/care.js?v=41"></script>
-  <script src="js/health.js?v=41"></script>
-  <script src="js/did.js?v=41"></script>
-  <script src="js/med.js?v=41"></script>
-  <script src="js/budget.js?v=41"></script>
-  <script src="js/quote.js?v=41"></script>
-  <script src="js/recap.js?v=41"></script>
-  <script src="js/diary.js?v=41"></script>
-  <script src="js/backup.js?v=41"></script>
-  <script src="js/main.js?v=41"></script>
+  <script src="js/core.js?v=42"></script>
+  <script src="js/events.js?v=42"></script>
+  <script src="js/today.js?v=42"></script>
+  <script src="js/calendar.js?v=42"></script>
+  <script src="js/stats.js?v=42"></script>
+  <script src="js/report.js?v=42"></script>
+  <script src="js/care.js?v=42"></script>
+  <script src="js/health.js?v=42"></script>
+  <script src="js/did.js?v=42"></script>
+  <script src="js/med.js?v=42"></script>
+  <script src="js/budget.js?v=42"></script>
+  <script src="js/quote.js?v=42"></script>
+  <script src="js/recap.js?v=42"></script>
+  <script src="js/diary.js?v=42"></script>
+  <script src="js/backup.js?v=42"></script>
+  <script src="js/main.js?v=42"></script>
 </body>
 </html>

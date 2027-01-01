@@ -55,6 +55,7 @@ function openReport(id) {
 }
 $('report-back').addEventListener('click', () => {
   if (history.state && history.state.pushed) history.back();
+  else if (route().read) go('report', { id: route().id });
   else go('stats');
 });
 
@@ -208,12 +209,14 @@ function cheer(m, W) {
 /* ───────── 화면 ───────── */
 let lastReport = null; // 복사할 리포트 { text(), private: 들어 있는 사적인 것 }
 
-function renderReport(id) {
+function renderReport(id, read) {
   if (id === 'care') { renderCareSummary(); return; }
   if (!/^\d{4}(-\d{2})?$/.test(id)) { go('stats'); return; }
   $('report-title').textContent = reportName(id);
+  if (read && rnoteOf(id).doc) { renderReader(id); return; }
   const m = analyze(id);
   const el = $('report');
+  if (rdShown) { rdShown = ''; el.scrollTop = 0; } // 읽기 화면에서 돌아오면 표지 카드부터
   const fmtRange = `${md(m.start)} – ${md(m.end)}${m.from > m.start && m.from <= m.last ? ` · ${md(m.from)}부터 쓰기 시작` : ''}${m.end >= today ? ' · 진행 중 (어제까지 반영)' : ''}`;
 
   const [hlSec, hlLines] = healthSection(m.hl, m.yearly);
@@ -297,10 +300,15 @@ function renderReport(id) {
     }
   }
 
+  // 가볍게 해 볼 것: 채팅 리포트가 있으면 거기서 함께 정한 것으로
+  const goals = rdGoals(id);
+  const light = goals.length ? goals.map(rdPlain) : f.light;
+
   const li = (arr) => arr.map((t) => `<li>${esc(t)}</li>`).join('');
   const title = m.yearly ? `${id}년에 해낸 것` : `${+id.slice(5)}월에 해낸 것`;
   el.innerHTML = `
     <p class="r-period">${fmtRange}</p>
+    ${docCover(id)}
     ${done.length || doneList ? `<section class="r-sec r-done"><h2>${title}</h2>${done.length ? tileHtml(done) : ''}${monthsChart}${doneList}</section>` : ''}
     ${moSec}
     ${tgSec}
@@ -310,7 +318,7 @@ function renderReport(id) {
     ${bdSec}
     <section class="r-sec good"><h2>잘하고 있는 점</h2><ul>${li(f.good)}</ul></section>
     <section class="r-sec cheer"><h2>긍정적인 평가</h2><p>${esc(cheerText)}</p></section>
-    <section class="r-sec improve"><h2>${f.W.next}에 가볍게 해 볼 것</h2><ul>${li(f.light)}</ul></section>
+    <section class="r-sec improve"><h2>${f.W.next}에 가볍게 해 볼 것</h2><ul>${goals.length ? goals.map((t) => `<li>${rdInline(t)}</li>`).join('') : li(f.light)}</ul></section>
     ${ahead}
     ${docSection(id)}
     <p class="r-note">이 리포트는 이 휴대폰 안의 기록만으로 계산했어요. 어디에도 전송되지 않아요.</p>`;
@@ -332,7 +340,7 @@ function renderReport(id) {
     '',
     '긍정적인 평가', cheerText,
     '',
-    `${f.W.next}에 가볍게 해 볼 것`, ...f.light.map((t) => `- ${t}`),
+    `${f.W.next}에 가볍게 해 볼 것`, ...light.map((t) => `- ${t}`),
   ].join('\n');
   lastReport = { text, private: [moLines.length ? '일기 글' : '', bdLines.length ? '가계부 금액' : ''].filter(Boolean).join('과 ') };
 }

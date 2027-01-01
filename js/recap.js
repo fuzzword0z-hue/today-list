@@ -229,36 +229,11 @@ function budgetSection(id, yearly) {
 }
 
 /* ───────── 채팅에서 받은 리포트 (.md) ───────── */
-/* 아주 작은 마크다운: 제목 · 목록 · 인용 · 표 · 굵게/기울임 · 줄. 글자는 모두 esc를 거친다 */
-function mdHtml(src) {
-  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>').replace(/`([^`]+)`/g, '$1');
-  const out = [];
-  const L = src.replace(/\r/g, '').split('\n');
-  const depth = (s) => Math.min(3, Math.floor(s.length / 2));
-  for (let i = 0; i < L.length; i++) {
-    const s = L[i];
-    if (!s.trim()) continue;
-    let x;
-    if (/^\s*([-*_])\1{2,}\s*$/.test(s)) out.push('<hr>');
-    else if ((x = s.match(/^(#{1,6})\s+(.*)$/))) { const h = Math.min(6, x[1].length + 2); out.push(`<h${h}>${inline(x[2])}</h${h}>`); }
-    else if (/^\s*\|/.test(s)) {
-      const rows = [];
-      for (; i < L.length && /^\s*\|/.test(L[i]); i++) if (!/^[\s|:-]+$/.test(L[i])) rows.push(L[i].trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()));
-      i--;
-      out.push(`<div class="md-tw"><table>${rows.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</table></div>`);
-    } else if ((x = s.match(/^(\s*)>\s?(.*)$/))) out.push(`<blockquote style="--d:${depth(x[1])}">${inline(x[2])}</blockquote>`);
-    else if ((x = s.match(/^(\s*)([-*•]|\d+\.)\s+(.*)$/))) out.push(`<p class="md-li" style="--d:${depth(x[1])}"><span>${/\d/.test(x[2]) ? x[2] : '•'}</span><span>${inline(x[3])}</span></p>`);
-    else out.push(`<p style="--d:${depth(s.match(/^\s*/)[0])}">${inline(s.trim())}</p>`);
-  }
-  return out.join('');
-}
-
+/* 아직 없을 때 넣는 칸. 넣은 뒤에는 리포트 맨 위의 표지 카드(docCover)와 읽기 화면으로 (js/reader.js) */
 function docSection(id) {
-  const d = rnoteOf(id).doc;
+  if (rnoteOf(id).doc) return '';
   return `<section class="r-sec r-doc"><h2>채팅에서 받은 리포트</h2>
-    ${d ? `<details class="r-week"><summary>${esc(d.n)}</summary><div class="md-body">${mdHtml(d.t)}</div></details>
-      <div class="doc-act"><button type="button" class="b-mini" data-doc="pick">다른 파일로 바꾸기</button><button type="button" class="b-mini" data-doc="del">빼기</button></div>`
-    : '<p class="r-tip">채팅에서 받은 리포트 파일(.md)을 여기에 넣어 두면 이 리포트와 함께 모아 볼 수 있어요.</p><button type="button" class="b-add" data-doc="pick">+ 리포트 파일 넣기</button>'}
+    <p class="r-tip">채팅에서 받은 리포트 파일(.md)을 여기에 넣어 두면 이 리포트와 함께 모아 볼 수 있어요.</p><button type="button" class="b-add" data-doc="pick">+ 리포트 파일 넣기</button>
     <input type="file" id="r-doc-file" hidden></section>`;
 }
 
@@ -273,8 +248,12 @@ $('report').addEventListener('click', (e) => {
   if (tg) { ui.calSel = tg.dataset.tg; ui.calMonth = monthStart(tg.dataset.tg); go('cal', { push: true }); return; }
   const dc = e.target.closest('[data-doc]');
   if (!dc) return;
-  if (dc.dataset.doc === 'pick') $('r-doc-file').click();
-  else undoable('채팅 리포트를 뺐어요', () => rnoteSet(id, 'doc', undefined));
+  if (dc.dataset.doc === 'read') go('report', { push: true, id: `${id}/read` });
+  else if (dc.dataset.doc === 'pick') $('r-doc-file').click();
+  else {
+    undoable('채팅 리포트를 뺐어요', () => rnoteSet(id, 'doc', undefined));
+    $('report-back').click(); // 읽을 것이 없으니 앱 리포트로
+  }
 });
 $('report').addEventListener('input', (e) => {
   if (e.target.id !== 'r-note-in') return;
@@ -291,7 +270,9 @@ $('report').addEventListener('change', async (e) => {
   try { t = await f.text(); } catch (err) { /* 아래에서 안내 */ }
   if (!t.trim() || t.includes('\u0000') || /^\s*\{/.test(t)) { toast('글로 된 리포트 파일(.md)을 골라 주세요'); return; }
   if (t.length > DOC_MAX) { toast('파일이 너무 커요'); return; }
+  rdOpen.clear();
   undoable('채팅 리포트를 넣었어요', () => rnoteSet(id, 'doc', { n: f.name.slice(0, 80), t }));
+  $('report').scrollTop = 0; // 맨 위의 표지부터
 });
 
 /* ───────── 통계 → [리포트]: 모아 보기 ───────── */

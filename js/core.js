@@ -413,7 +413,10 @@ const VIEWS = ['today', 'cal', 'diary', 'stats', 'report'];
 
 function route() {
   const h = location.hash.slice(1);
-  if (h.startsWith('report/')) return { view: 'report', id: h.slice(7) };
+  if (h.startsWith('report/')) {
+    const [, id, sub] = h.split('/');
+    return { view: 'report', id, read: sub === 'read' }; // #report/2026-12/read = 채팅 리포트 읽기 (js/reader.js)
+  }
   return { view: VIEWS.includes(h) ? h : 'today' };
 }
 
@@ -457,7 +460,7 @@ function renderView() {
   else if (r.view === 'cal') renderCal();
   else if (r.view === 'diary') renderDiary();
   else if (r.view === 'stats') renderStats();
-  else renderReport(r.id);
+  else renderReport(r.id, r.read);
 }
 
 $('tabs').addEventListener('click', (e) => {

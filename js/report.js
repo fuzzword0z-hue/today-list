@@ -49,7 +49,8 @@ $('report-banners').addEventListener('click', (e) => {
 });
 
 function openReport(id) {
-  if (!state.seen.includes(id)) { state.seen.push(id); save(); }
+  // 기간이 끝난 리포트만 '본 것'으로 남긴다 (7-34). 진행 중에 통계에서 미리 열어 봐도 기간이 끝나면 도착 배너가 온다
+  if (reportRange(id).end < today && !state.seen.includes(id)) { state.seen.push(id); save(); }
   go('report', { push: true, id });
 }
 $('report-back').addEventListener('click', () => {

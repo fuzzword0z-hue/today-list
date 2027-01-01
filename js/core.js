@@ -80,6 +80,9 @@ function normalize(s) {
     if (ev && ev.end !== undefined && (typeof ev.end !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(ev.end) || !(ev.end > ev.date) || ev.rep)) delete ev.end;
   }
   s.seen = Array.isArray(s.seen) ? s.seen : [];
+  // 예전에는 진행 중인 리포트를 열어도 '본 것'이 되어 기간이 끝난 뒤 도착 배너가 오지 않았다 (7-34).
+  // 한 번, 연간 리포트는 '본 것'에서 빼서 다시 도착하게 한다 (월간은 이미 지난 달이라 그대로)
+  if (!s.seenFix) { s.seen = s.seen.filter((id) => !/^\d{4}$/.test(id)); s.seenFix = 1; }
   const obj = (o) => o && typeof o === 'object' && !Array.isArray(o);
   s.cond = obj(s.cond) ? s.cond : {};
   s.workouts = obj(s.workouts) ? s.workouts : {};
@@ -184,7 +187,9 @@ function normalize(s) {
   const goodItem = (x) => obj(x) && typeof x.id === 'string' && typeof x.label === 'string';
   s.budget = {
     items: Array.isArray(b.items) && b.items.every((x) => goodItem(x) && ['in', 'out', 'save'].includes(x.g)) ? b.items : BUDGET_ITEMS.map((x) => ({ ...x })),
-    cats: Array.isArray(b.cats) && b.cats.every(goodItem) ? b.cats : BUDGET_CATS.map((x) => ({ ...x })),
+    cats: Array.isArray(b.cats) && b.cats.every(goodItem)
+      ? b.cats.map((c) => { if (c.once !== undefined && !/^\d{4}-\d{2}$/.test(c.once)) { const x = { ...c }; delete x.once; return x; } return c; })
+      : BUDGET_CATS.map((x) => ({ ...x })),
     inst: Array.isArray(b.inst) ? b.inst.filter((x) => goodItem(x) && x.total > 0 && x.n >= 1 && /^\d{4}-\d{2}$/.test(x.start)) : [],
     months: obj(b.months) ? b.months : {},
   };

@@ -80,8 +80,7 @@ function renderDid() {
       <button type="button" class="did-edit" data-did-edit="open" aria-label="항목 고치기">고치기</button></div>
     <div class="chips did-chips" role="group" aria-label="${k === today ? '오늘' : ml(k)} 한 것">${didItems().map((x) => `<button type="button" data-did="${x.id}" aria-pressed="${sel.includes(x.id)}">${esc(x.label)}</button>`).join('')}</div>
     ${medRow(k)}
-    ${cycleRow(k)}
-    ${week.length ? '' : '<p class="did-hint">5분도, 단어 10개도 누르면 \'했어요\'예요.</p>'}`;
+    ${cycleRow(k)}`;
 }
 
 $('did').addEventListener('click', (e) => {

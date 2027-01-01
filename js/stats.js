@@ -10,13 +10,8 @@ function dayStat(k) {
   return { done, total: a.length };
 }
 
-/* 완료율 단계: 0 기록 없음 · z 계획만 있고 0% · 1 ~33% · 2 ~66% · 3 ~99% · 4 100% */
-function level(s) {
-  if (!s) return '0';
-  if (!s.done) return 'z';
-  const r = s.done / s.total;
-  return r < 1 / 3 ? '1' : r < 2 / 3 ? '2' : r < 1 ? '3' : '4';
-}
+/* 달력 칸의 진하기: 그 날 끝낸 일 1 · 2 · 3 · 4개 이상. 비율은 쓰지 않고, 하나도 못 끝낸 날은 기록 없는 날과 똑같다 (7-38) */
+const level = (s) => Math.min(4, s ? s.done : 0);
 
 function range() {
   const a = parse(ui.anchor);
@@ -44,17 +39,11 @@ function periodLabel(start, end) {
   return `${y}${s.getMonth() + 1}월 ${s.getDate()}일 – ${right}`;
 }
 
-/* 기간 요약: 오늘 이후(아직 오지 않은 날)는 완료율에서 제외 */
-function summarize(start, end) {
-  let done = 0, total = 0, perfect = 0;
-  for (let k = start; k <= end && k <= today; k = addDays(k, 1)) {
-    const s = dayStat(k);
-    if (!s) continue;
-    done += s.done;
-    total += s.total;
-    if (s.done === s.total) perfect++;
-  }
-  return { done, total, perfect };
+/* 기간에 끝낸 일 수 (오늘까지) */
+function doneIn(start, end) {
+  let n = 0;
+  for (let k = start; k <= end && k <= today; k = addDays(k, 1)) n += dayStat(k)?.done || 0;
+  return n;
 }
 
 function renderStats() {
@@ -77,10 +66,9 @@ function renderStats() {
   if (ui.sel && (ui.sel < start || ui.sel > end)) ui.sel = null;
 
   // 해낸 것만 센다: 끝낸 할 일 · 오늘 한 것(운동 · 공부 …)을 한 날 (연속 기록 · 완료율은 보여 주지 않는다 — 7-20)
-  const s = summarize(start, end);
   const to = end < today ? end : today;
   $('cards').innerHTML = [
-    ['끝낸 일', s.done, '개'],
+    ['끝낸 일', doneIn(start, end), '개'],
     ...didItems().map((x) => [`${esc(x.label)}한 날`, didDays(x.id, start, to), '일']).filter(([, n]) => n).slice(0, 2), // 한 날이 있는 것만
   ].map(([l, v, u]) => `<div class="card"><div class="card-label">${l}</div><div class="card-value">${v}<small>${u}</small></div></div>`).join('');
 
@@ -111,26 +99,24 @@ function renderWeek(start) {
   const days = [];
   for (let i = 0; i < 7; i++) {
     const k = addDays(start, i);
-    days.push([k, dayStat(k) || { done: 0, total: 0 }]);
+    days.push([k, dayStat(k)?.done || 0]);
   }
-  const max = Math.max(4, ...days.map(([, s]) => s.total));
-  $('chart').innerHTML = `<div class="week">${days.map(([k, s]) => {
+  const max = Math.max(4, ...days.map(([, n]) => n));
+  $('chart').innerHTML = `<div class="week">${days.map(([k, n]) => {
     const d = parse(k);
     const cls = ['wcol'];
     if (k === today) cls.push('today');
     if (k > today) cls.push('future');
     if (k === ui.sel) cls.push('sel');
-    const rest = s.total - s.done;
-    return `<button class="${cls.join(' ')}" data-k="${k}" aria-label="${md(k)} ${s.total}개 중 ${s.done}개 완료">
-      <span class="wval">${s.total ? `${s.done}/${s.total}` : ''}</span>
+    return `<button class="${cls.join(' ')}" data-k="${k}" aria-label="${md(k)}${n ? ` 끝낸 일 ${n}개` : ''}">
       <span class="wbar">
-        ${s.done ? `<span class="wdone" style="height:${(s.done / max) * 100}%"></span>` : ''}
-        ${rest ? `<span class="wrest" style="height:${(rest / max) * 100}%"></span>` : ''}
+        ${n ? `<span class="wdone" style="height:calc((100% - 22px) * ${(n / max).toFixed(3)})"></span>` : ''}
+        <span class="wval">${n || ''}</span>
       </span>
       <span class="wlab">${WD[d.getDay()]}<br>${d.getDate()}</span>
     </button>`;
   }).join('')}</div>`;
-  $('legend').innerHTML = '<span><i style="background:var(--accent)"></i>끝낸 일</span><span><i></i>남은 일</span>';
+  $('legend').innerHTML = '<span><i style="background:var(--accent)"></i>끝낸 일</span>';
 }
 
 function cellClass(k, base) {
@@ -146,8 +132,8 @@ function renderMonth(start, end) {
   let html = WD.map((w) => `<div class="cal-wd">${w}</div>`).join('');
   html += '<div class="cell blank"></div>'.repeat(lead);
   for (let k = start; k <= end; k = addDays(k, 1)) {
-    const s = dayStat(k);
-    html += `<button class="${cellClass(k, 'cell')}" data-k="${k}" aria-label="${md(k)} ${s ? `${s.total}개 중 ${s.done}개 완료` : '기록 없음'}">${parse(k).getDate()}</button>`;
+    const n = dayStat(k)?.done;
+    html += `<button class="${cellClass(k, 'cell')}" data-k="${k}" aria-label="${md(k)}${n ? ` 끝낸 일 ${n}개` : ''}">${parse(k).getDate()}</button>`;
   }
   $('chart').innerHTML = `<div class="cal">${html}</div>`;
   renderLevelLegend();
@@ -169,14 +155,13 @@ function renderYear(y) {
     html += `<div class="yrow"><span class="ylab">${m + 1}월</span><div class="ygrid">${cells}</div><span class="ysum">${sum || ''}</span></div>`;
   }
   const head = [1, 10, 20, 31].map((d) => `<span style="grid-column:${d}">${d}</span>`).join('');
-  html = `<div class="yrow yhead"><span class="ylab"></span><div class="ygrid">${head}</div><span class="ysum">완료</span></div>${html}`;
+  html = `<div class="yrow yhead"><span class="ylab"></span><div class="ygrid">${head}</div><span class="ysum">합계</span></div>${html}`;
   $('chart').innerHTML = `<div class="year">${html}</div>`;
   renderLevelLegend();
 }
 
 function renderLevelLegend() {
-  $('legend').innerHTML = `<span>완료율</span>
-    <span><i class="lvz" title="0%"></i><i class="lv1"></i><i class="lv2"></i><i class="lv3"></i><i class="lv4"></i>100%</span>`;
+  $('legend').innerHTML = '<span>끝낸 일</span><span>1개<i class="lv1"></i><i class="lv2"></i><i class="lv3"></i><i class="lv4"></i>4개 이상</span>';
 }
 
 function renderDetail() {
@@ -194,8 +179,8 @@ function renderDetail() {
     const m = medOf(ui.sel).map((x) => (x === 'am' ? '아침' : '밤'));
     return m.length ? `${l}(${m.join('·')})` : l;
   }).filter(Boolean);
-  const what = [s ? `끝낸 일 <b>${s.done}개</b>${s.done < s.total ? ` · 남은 일 ${s.total - s.done}개` : ''}` : '', did.length ? `한 것 ${esc(did.join(' · '))}` : '']
-    .filter(Boolean).join(' · ') || '기록 없음';
+  const what = [s && s.done ? `끝낸 일 <b>${s.done}개</b>` : '', did.length ? `한 것 ${esc(did.join(' · '))}` : '']
+    .filter(Boolean).join(' · ') || (s ? '할 일을 적은 날' : '기록 없음');
   el.innerHTML = `<span class="d-text"><b>${md(ui.sel)} (${WD[d.getDay()]})</b> · ${what}</span><button id="open-day">이 날 보기 ›</button>`;
   $('open-day').addEventListener('click', () => {
     goDate(ui.sel);
@@ -252,7 +237,7 @@ function renderHabits(start, end) {
   if (ui.mode === 'year') {
     const y = parse(start).getFullYear();
     const head = Array.from({ length: 12 }, (_, m) => `<span>${m + 1}</span>`).join('');
-    grid = `<div class="hb-row hb-head"><span class="hb-lab"></span><div class="hb-grid" style="--n:12">${head}</div><span class="hb-sum">일</span></div>
+    grid = `<div class="hb-row hb-head"><span class="hb-lab"></span><div class="hb-grid" style="--n:12">${head}</div><span class="hb-sum">합계</span></div>
       ${items.map((x) => row(x, Array.from({ length: 12 }, (_, m) => {
         const a = `${y}-${pad(m + 1)}-01`;
         const b = monthEnd(a);
@@ -269,7 +254,7 @@ function renderHabits(start, end) {
       const d = parse(k).getDate();
       return `<span>${ui.mode === 'week' ? WD[parse(k).getDay()] : [1, 10, 20].includes(d) || d === n ? d : ''}</span>`;
     }).join('');
-    grid = `<div class="hb-row hb-head"><span class="hb-lab"></span><div class="hb-grid" style="--n:${n}">${head}</div><span class="hb-sum">일</span></div>
+    grid = `<div class="hb-row hb-head"><span class="hb-lab"></span><div class="hb-grid" style="--n:${n}">${head}</div><span class="hb-sum">합계</span></div>
       ${items.map((x) => row(x, days.map((k) => {
         const c = habitCell(x, k);
         return `<button class="hb-cell${c ? ` ${c}` : ''}${k > today ? ' future' : ''}${k === today ? ' today' : ''}${k === ui.sel ? ' sel' : ''}" data-k="${k}" aria-label="${md(k)} ${esc(x.label)}${c ? ' 했어요' : ''}"></button>`;
